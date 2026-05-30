@@ -9,7 +9,8 @@
     "test": "vitest run",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "pages:deploy": "wrangler pages deploy out --project-name outage-chronicles"
   },
   "dependencies": {
     "@mysten/dapp-kit-react": "latest",
