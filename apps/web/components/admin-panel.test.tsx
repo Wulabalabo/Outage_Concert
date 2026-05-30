@@ -14,6 +14,7 @@ describe("AdminPanel", () => {
         maxMintCount={10000}
         name="Current name"
         onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={vi.fn()}
         onSetMaxMintCount={vi.fn()}
         onSetMintEnabled={vi.fn()}
       />,
@@ -32,6 +33,7 @@ describe("AdminPanel", () => {
         maxMintCount={10000}
         name="Current name"
         onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={vi.fn()}
         onSetMaxMintCount={vi.fn()}
         onSetMintEnabled={vi.fn()}
       />,
@@ -53,6 +55,7 @@ describe("AdminPanel", () => {
         maxMintCount={10000}
         name="Current name"
         onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={vi.fn()}
         onSetMaxMintCount={onSetMaxMintCount}
         onSetMintEnabled={vi.fn()}
       />,
@@ -74,6 +77,7 @@ describe("AdminPanel", () => {
         maxMintCount={10000}
         name="Current name"
         onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={vi.fn()}
         onSetMaxMintCount={vi.fn()}
         onSetMintEnabled={vi.fn()}
       />,
@@ -82,5 +86,51 @@ describe("AdminPanel", () => {
     fireEvent.change(screen.getByLabelText("Max Mint Count"), { target: { value: "" } });
 
     expect(screen.getByRole("button", { name: "Save Max" })).toBeDisabled();
+  });
+
+  it("lets admin issue a burn permit for a specific SFT owner", () => {
+    const onAuthorizeBurn = vi.fn();
+
+    render(
+      <AdminPanel
+        description="Current description"
+        isAdmin
+        isMintEnabled={false}
+        isPending={false}
+        maxMintCount={10000}
+        name="Current name"
+        onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={onAuthorizeBurn}
+        onSetMaxMintCount={vi.fn()}
+        onSetMintEnabled={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("SFT Object ID"), { target: { value: " 0xsft " } });
+    fireEvent.change(screen.getByLabelText("Owner Address"), { target: { value: " 0xowner " } });
+    fireEvent.click(screen.getByRole("button", { name: "Issue Burn Permit" }));
+
+    expect(onAuthorizeBurn).toHaveBeenCalledWith("0xsft", "0xowner");
+  });
+
+  it("does not issue a burn permit without both SFT id and owner", () => {
+    render(
+      <AdminPanel
+        description="Current description"
+        isAdmin
+        isMintEnabled={false}
+        isPending={false}
+        maxMintCount={10000}
+        name="Current name"
+        onSaveMetadata={vi.fn()}
+        onAuthorizeBurn={vi.fn()}
+        onSetMaxMintCount={vi.fn()}
+        onSetMintEnabled={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("SFT Object ID"), { target: { value: "0xsft" } });
+
+    expect(screen.getByRole("button", { name: "Issue Burn Permit" })).toBeDisabled();
   });
 });

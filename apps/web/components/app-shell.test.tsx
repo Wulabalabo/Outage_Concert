@@ -7,6 +7,7 @@ function renderShell() {
   return render(
     <AppShell
       connectButton={<button type="button">Connect</button>}
+      desktopLeftPanel={<div>Admin controls</div>}
       isMobileMintOpen={false}
       onMobileMintClose={vi.fn()}
       onMobileMintOpen={vi.fn()}
@@ -157,5 +158,15 @@ describe("AppShell", () => {
     expect(screen.getByText("Mint controls")).toBeInTheDocument();
     expect(screen.getByTestId("desktop-panel-frame")).toHaveClass("overflow-visible", "p-7");
     expect(container.innerHTML).not.toContain("rgba(0,0,0,0.88)");
+  });
+
+  it("places optional desktop controls on the left side of the video stage", () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    expect(screen.getByText("Admin controls")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-left-panel-frame")).toHaveClass("justify-start", "pl-4", "xl:pl-7");
+    expect(screen.getByTestId("desktop-panel-frame")).not.toHaveTextContent("Admin controls");
   });
 });

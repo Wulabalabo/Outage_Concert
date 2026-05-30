@@ -13,6 +13,7 @@ type AdminPanelProps = {
   isMintEnabled: boolean;
   isPending: boolean;
   maxMintCount: number;
+  onAuthorizeBurn: (sftId: string, owner: string) => void;
   onSaveMetadata: (name: string, description: string) => void;
   onSetMaxMintCount: (maxMintCount: number) => void;
   onSetMintEnabled: (enabled: boolean) => void;
@@ -25,6 +26,7 @@ export function AdminPanel({
   isPending,
   maxMintCount,
   name,
+  onAuthorizeBurn,
   onSaveMetadata,
   onSetMaxMintCount,
   onSetMintEnabled,
@@ -32,9 +34,12 @@ export function AdminPanel({
   const [draftName, setDraftName] = useState(name);
   const [draftDescription, setDraftDescription] = useState(description);
   const [draftMaxMintCount, setDraftMaxMintCount] = useState(String(maxMintCount));
+  const [burnSftId, setBurnSftId] = useState("");
+  const [burnOwner, setBurnOwner] = useState("");
   const parsedMaxMintCount = Number(draftMaxMintCount);
   const canSaveMaxMintCount =
     draftMaxMintCount.trim() !== "" && Number.isSafeInteger(parsedMaxMintCount) && parsedMaxMintCount >= 0;
+  const canAuthorizeBurn = burnSftId.trim() !== "" && burnOwner.trim() !== "";
 
   useEffect(() => {
     setDraftName(name);
@@ -104,6 +109,27 @@ export function AdminPanel({
         >
           Save Max
         </Button>
+
+        <div className="space-y-3 border-t border-white/10 pt-4">
+          <label className="space-y-2 text-sm">
+            <span className="text-[#c1c6d6]">SFT Object ID</span>
+            <Input value={burnSftId} onChange={(event) => setBurnSftId(event.target.value)} />
+          </label>
+
+          <label className="space-y-2 text-sm">
+            <span className="text-[#c1c6d6]">Owner Address</span>
+            <Input value={burnOwner} onChange={(event) => setBurnOwner(event.target.value)} />
+          </label>
+
+          <Button
+            disabled={isPending || !canAuthorizeBurn}
+            onClick={() => onAuthorizeBurn(burnSftId.trim(), burnOwner.trim())}
+            type="button"
+            variant="secondary"
+          >
+            Issue Burn Permit
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

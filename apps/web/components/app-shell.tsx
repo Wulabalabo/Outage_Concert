@@ -7,6 +7,7 @@ import { buildLyricGlyphs, getLyricFrame, parseLrc, type LyricFrame, type LyricL
 type AppShellProps = {
   children: React.ReactNode;
   connectButton: React.ReactNode;
+  desktopLeftPanel?: React.ReactNode;
   isMobileMintOpen: boolean;
   onMobileMintClose: () => void;
   onMobileMintOpen: () => void;
@@ -57,6 +58,7 @@ function LyricGlyphLine({ text }: { text: string }) {
 export function AppShell({
   children,
   connectButton,
+  desktopLeftPanel,
   isMobileMintOpen,
   onMobileMintClose,
   onMobileMintOpen,
@@ -213,10 +215,24 @@ export function AppShell({
         <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
           <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
             <section className="absolute inset-0 z-0">{visual(isConcertStarted)}</section>
+            {desktopLeftPanel ? (
+              <div className="absolute inset-y-0 left-0 z-10 w-[42%] bg-[linear-gradient(270deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
+            ) : null}
             <div className="absolute inset-y-0 right-0 z-10 w-[42%] bg-[linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
             {isConcertStarted ? (
-              <section className="relative z-20 flex h-full min-w-0 items-center justify-end px-4 py-5 xl:px-7">
-                <div data-testid="desktop-panel-frame" className="max-h-full w-full max-w-[484px] overflow-visible p-7">
+              <section className="relative z-20 grid h-full min-w-0 grid-cols-2 items-center gap-4 px-4 py-5 xl:px-7">
+                <div
+                  data-testid="desktop-left-panel-frame"
+                  className="flex h-full min-w-0 items-center justify-start overflow-visible pl-4 xl:pl-7"
+                >
+                  {desktopLeftPanel ? (
+                    <div className="max-h-full w-full max-w-[430px] overflow-y-auto px-3 py-4">{desktopLeftPanel}</div>
+                  ) : null}
+                </div>
+                <div
+                  data-testid="desktop-panel-frame"
+                  className="max-h-full w-full max-w-[484px] justify-self-end overflow-visible p-7"
+                >
                   <div className="max-h-full overflow-y-auto px-3 py-4">{children}</div>
                 </div>
               </section>
@@ -300,7 +316,10 @@ export function AppShell({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {children}
+            <div className="space-y-4">
+              {children}
+              {desktopLeftPanel}
+            </div>
           </div>
         </div>
       ) : null}

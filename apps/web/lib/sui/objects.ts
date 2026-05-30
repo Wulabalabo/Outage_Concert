@@ -6,6 +6,20 @@ export type MintConfigView = {
   maxMintCount: number;
 };
 
+export type OutageSftView = {
+  objectId: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  serial: number;
+};
+
+export type BurnPermitView = {
+  objectId: string;
+  sftId: string;
+  owner: string;
+};
+
 type MoveObjectContent = {
   dataType?: string;
   fields?: Record<string, unknown>;
@@ -37,6 +51,17 @@ function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function asMoveId(value: unknown): string | null {
+  const direct = asString(value);
+
+  if (direct) {
+    return direct;
+  }
+
+  const record = asRecord(value);
+  return asString(record?.id) ?? asString(record?.bytes);
+}
+
 function asBoolean(value: unknown): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
@@ -54,21 +79,27 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
-export function parseMintConfigObject(response: SuiObjectResponseLike): MintConfigView | null {
-  const content = response.data?.content;
+function getObjectId(response: SuiObjectResponseLike): string | null {
+  return asString(response.data?.objectId) ?? asString(response.object?.objectId) ?? asString(response.objectId);
+}
 
-  let fields: Record<string, unknown> | null = null;
+function getMoveFields(response: SuiObjectResponseLike): Record<string, unknown> | null {
+  const content = response.data?.content;
 
   if (content) {
     if (content.dataType !== "moveObject" || !content.fields) {
       return null;
     }
 
-    fields = content.fields;
-  } else {
-    const json = asRecord(response.object?.json) ?? asRecord(response.json);
-    fields = asRecord(json?.fields) ?? json;
+    return content.fields;
   }
+
+  const json = asRecord(response.object?.json) ?? asRecord(response.json);
+  return asRecord(json?.fields) ?? json;
+}
+
+export function parseMintConfigObject(response: SuiObjectResponseLike): MintConfigView | null {
+  const fields = getMoveFields(response);
 
   if (!fields) {
     return null;
@@ -91,6 +122,85 @@ export function parseMintConfigObject(response: SuiObjectResponseLike): MintConf
     mintCount,
     maxMintCount,
   };
+}
+
+export function parseOutageSftObject(response: SuiObjectResponseLike): OutageSftView | null {
+  const objectId = getObjectId(response);
+  const fields = getMoveFields(response);
+
+  if (!objectId || !fields) {
+    return null;
+  }
+
+  const name = asString(fields.name);
+  const description = asString(fields.description);
+  const imageUrl = asString(fields.image_url);
+  const serial = asNumber(fields.serial);
+
+  if (name === null || description === null || imageUrl === null || serial === null) {
+    return null;
+  }
+
+  return {
+    objectId,
+    name,
+    description,
+    imageUrl,
+    serial,
+  };
+}
+
+export function findOwnedOutageSft(objects: SuiObjectResponseLike[]): OutageSftView | null {
+  for (const object of objects) {
+    const sft = parseOutageSftObject(object);
+
+    if (sft) {
+      return sft;
+    }
+  }
+
+  return null;
+}
+
+export function parseBurnPermitObject(response: SuiObjectResponseLike): BurnPermitView | null {
+  const objectId = getObjectId(response);
+  const fields = getMoveFields(response);
+
+  if (!objectId || !fields) {
+    return null;
+  }
+
+  const sftId = asMoveId(fields.sft_id);
+  const owner = asString(fields.owner);
+
+  if (sftId === null || owner === null) {
+    return null;
+  }
+
+  return {
+    objectId,
+    sftId,
+    owner,
+  };
+}
+
+export function findOwnedBurnPermitForSft(
+  objects: SuiObjectResponseLike[],
+  sftId: string,
+  owner: string,
+): BurnPermitView | null {
+  const normalizedSftId = sftId.toLowerCase();
+  const normalizedOwner = owner.toLowerCase();
+
+  for (const object of objects) {
+    const permit = parseBurnPermitObject(object);
+
+    if (permit?.sftId.toLowerCase() === normalizedSftId && permit.owner.toLowerCase() === normalizedOwner) {
+      return permit;
+    }
+  }
+
+  return null;
 }
 
 export function ownsObjectId(objects: SuiObjectResponseLike[], objectId: string): boolean {

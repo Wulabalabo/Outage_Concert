@@ -31,6 +31,7 @@ NEXT_PUBLIC_SUI_NETWORK=testnet
 NEXT_PUBLIC_PACKAGE_ID=0x...
 NEXT_PUBLIC_MINT_CONFIG_ID=0x...
 NEXT_PUBLIC_ADMIN_CAP_ID=0x...
+NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH=nft.png
 ```
 
 Run locally:
@@ -70,5 +71,7 @@ bun --cwd apps/web cf:deploy
 ```
 
 OpenNext can require WSL on Windows because its bundler creates symlinks. The static Pages path above is the recommended deployment target for this client-only wallet app.
+
+`NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH` is optional and defaults to `nft.png`. The frontend passes this internal path to the contract, which expands it under `https://sui-outage-images.mindfrog.xyz/`.
 
 Public `NEXT_PUBLIC_*` values are bundled at build time, so set them before running the Cloudflare or static Pages build.

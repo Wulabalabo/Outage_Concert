@@ -8,12 +8,24 @@ import { AdminPanel } from "@/components/admin-panel";
 import { AppShell } from "@/components/app-shell";
 import { MintPanel } from "@/components/mint-panel";
 import { dappConfig } from "@/lib/sui/config";
-import { objectOwnedByAddress, parseMintConfigObject, type MintConfigView } from "@/lib/sui/objects";
 import {
+  findOwnedBurnPermitForSft,
+  findOwnedOutageSft,
+  objectOwnedByAddress,
+  parseMintConfigObject,
+  type BurnPermitView,
+  type MintConfigView,
+  type OutageSftView,
+} from "@/lib/sui/objects";
+import {
+  buildAuthorizeBurnTransaction,
+  buildBurnWithPermitTransaction,
   buildMintTransaction,
   buildSetMaxMintCountTransaction,
   buildSetMetadataTransaction,
   buildSetMintEnabledTransaction,
+  burnPermitType,
+  outageSftType,
 } from "@/lib/sui/transactions";
 
 type ExecutedTransaction = {
@@ -81,7 +93,8 @@ function DappSurface() {
   const dAppKit = useDAppKit();
   const [config, setConfig] = useState<MintConfigView | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
+  const [ownedBurnPermit, setOwnedBurnPermit] = useState<BurnPermitView | null>(null);
+  const [ownedSft, setOwnedSft] = useState<OutageSftView | null>(null);
   const [isMintSheetOpen, setIsMintSheetOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isMinting, setIsMinting] = useState(false);
@@ -102,6 +115,8 @@ function DappSurface() {
     if (!deployment) {
       setConfig(null);
       setIsAdmin(false);
+      setOwnedBurnPermit(null);
+      setOwnedSft(null);
       return;
     }
 
@@ -123,16 +138,39 @@ function DappSurface() {
 
       if (!accountAddress) {
         setIsAdmin(false);
+        setOwnedBurnPermit(null);
+        setOwnedSft(null);
         return;
       }
 
-      const adminCap = await client.getObject({
-        objectId: deployment.adminCapId,
-      });
+      const [adminCap, ownedSftObjects, ownedBurnPermitObjects] = await Promise.all([
+        client.getObject({
+          objectId: deployment.adminCapId,
+        }),
+        client.listOwnedObjects({
+          owner: accountAddress,
+          type: outageSftType(deployment.packageId),
+          include: { json: true },
+          limit: 1,
+        }),
+        client.listOwnedObjects({
+          owner: accountAddress,
+          type: burnPermitType(deployment.packageId),
+          include: { json: true },
+          limit: 50,
+        }),
+      ]);
+      const nextOwnedSft = findOwnedOutageSft(ownedSftObjects.objects);
       setIsAdmin(objectOwnedByAddress(adminCap, accountAddress));
+      setOwnedSft(nextOwnedSft);
+      setOwnedBurnPermit(
+        nextOwnedSft ? findOwnedBurnPermitForSft(ownedBurnPermitObjects.objects, nextOwnedSft.objectId, accountAddress) : null,
+      );
     } catch (refreshError) {
       setConfig(null);
       setIsAdmin(false);
+      setOwnedBurnPermit(null);
+      setOwnedSft(null);
       setError(getErrorMessage(refreshError));
     } finally {
       setIsLoading(false);
@@ -175,16 +213,39 @@ function DappSurface() {
         buildMintTransaction({
           packageId: deployment.packageId,
           mintConfigId: deployment.mintConfigId,
-          imageUrl: imageUrl.trim(),
+          imagePath: deployment.defaultMintImagePath,
         }),
       );
-      setImageUrl("");
     } catch (mintError) {
       setError(getErrorMessage(mintError));
     } finally {
       setIsMinting(false);
     }
-  }, [deployment, execute, imageUrl]);
+  }, [deployment, execute]);
+
+  const handleBurnWithPermit = useCallback(async () => {
+    if (!deployment || !ownedSft || !ownedBurnPermit) {
+      return;
+    }
+
+    setIsMinting(true);
+    setError(undefined);
+    setDigest(undefined);
+
+    try {
+      await execute(
+        buildBurnWithPermitTransaction({
+          packageId: deployment.packageId,
+          sftId: ownedSft.objectId,
+          permitId: ownedBurnPermit.objectId,
+        }),
+      );
+    } catch (burnError) {
+      setError(getErrorMessage(burnError));
+    } finally {
+      setIsMinting(false);
+    }
+  }, [deployment, execute, ownedBurnPermit, ownedSft]);
 
   const handleSaveMetadata = useCallback(
     async (name: string, description: string) => {
@@ -271,9 +332,53 @@ function DappSurface() {
     [deployment, execute],
   );
 
+  const handleAuthorizeBurn = useCallback(
+    async (sftId: string, owner: string) => {
+      if (!deployment) {
+        return;
+      }
+
+      setIsAdminPending(true);
+      setError(undefined);
+      setDigest(undefined);
+
+      try {
+        await execute(
+          buildAuthorizeBurnTransaction({
+            packageId: deployment.packageId,
+            adminCapId: deployment.adminCapId,
+            sftId,
+            owner,
+          }),
+        );
+      } catch (adminError) {
+        setError(getErrorMessage(adminError));
+      } finally {
+        setIsAdminPending(false);
+      }
+    },
+    [deployment, execute],
+  );
+
   return (
     <AppShell
       connectButton={<ConnectButton />}
+      desktopLeftPanel={
+        isAdmin ? (
+          <AdminPanel
+            description={config?.description ?? ""}
+            isAdmin={isAdmin}
+            isMintEnabled={config?.mintEnabled ?? false}
+            isPending={isAdminPending}
+            maxMintCount={config?.maxMintCount ?? 0}
+            name={config?.name ?? ""}
+            onAuthorizeBurn={handleAuthorizeBurn}
+            onSaveMetadata={handleSaveMetadata}
+            onSetMaxMintCount={handleSetMaxMintCount}
+            onSetMintEnabled={handleSetMintEnabled}
+          />
+        ) : null
+      }
       isMobileMintOpen={isMintSheetOpen}
       onMobileMintClose={() => setIsMintSheetOpen(false)}
       onMobileMintOpen={() => setIsMintSheetOpen(true)}
@@ -290,22 +395,12 @@ function DappSurface() {
           deploymentReady={Boolean(deployment)}
           digest={digest}
           error={error}
-          imageUrl={imageUrl}
           isMinting={isMinting}
-          onImageUrlChange={setImageUrl}
+          onBurn={handleBurnWithPermit}
           onMint={handleMint}
+          ownedBurnPermit={ownedBurnPermit}
+          ownedSft={ownedSft}
           walletConnected={Boolean(account)}
-        />
-        <AdminPanel
-          description={config?.description ?? ""}
-          isAdmin={isAdmin}
-          isMintEnabled={config?.mintEnabled ?? false}
-          isPending={isAdminPending}
-          maxMintCount={config?.maxMintCount ?? 0}
-          name={config?.name ?? ""}
-          onSaveMetadata={handleSaveMetadata}
-          onSetMaxMintCount={handleSetMaxMintCount}
-          onSetMintEnabled={handleSetMintEnabled}
         />
       </div>
     </AppShell>

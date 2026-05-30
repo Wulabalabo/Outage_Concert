@@ -6,6 +6,7 @@ const validEnv = {
   NEXT_PUBLIC_PACKAGE_ID: "0x123",
   NEXT_PUBLIC_MINT_CONFIG_ID: "0x456",
   NEXT_PUBLIC_ADMIN_CAP_ID: "0x789",
+  NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH: "nft.png",
 };
 
 describe("parseDappConfig", () => {
@@ -42,6 +43,17 @@ describe("parseDappConfig", () => {
       expect(config.packageId).toBe("0x123");
       expect(config.mintConfigId).toBe("0x456");
       expect(config.adminCapId).toBe("0x789");
+      expect(config.defaultMintImagePath).toBe("nft.png");
     }
+  });
+
+  it("uses nft.png as the internal default mint image path when omitted", () => {
+    const config = parseDappConfig({
+      NEXT_PUBLIC_PACKAGE_ID: "0x123",
+      NEXT_PUBLIC_MINT_CONFIG_ID: "0x456",
+      NEXT_PUBLIC_ADMIN_CAP_ID: "0x789",
+    });
+
+    expect(config.defaultMintImagePath).toBe("nft.png");
   });
 });
