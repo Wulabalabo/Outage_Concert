@@ -24,7 +24,7 @@ describe("MintPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Connect Wallet First" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mint Now" })).toBeDisabled();
   });
 
   it("disables minting when public mint is paused", () => {
@@ -40,10 +40,10 @@ describe("MintPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Mint Paused" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mint Now" })).toBeDisabled();
   });
 
-  it("disables minting when avatar image is empty", () => {
+  it("disables minting when image URL is empty", () => {
     render(
       <MintPanel
         config={openConfig}
@@ -56,6 +56,6 @@ describe("MintPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Avatar Required" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mint Now" })).toBeDisabled();
   });
 });

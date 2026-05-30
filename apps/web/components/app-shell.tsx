@@ -18,7 +18,7 @@ export function AppShell({
   visual,
 }: AppShellProps) {
   return (
-    <main className="relative isolate h-screen h-dvh overflow-hidden bg-black text-white">
+    <main className="relative isolate h-dvh overflow-hidden bg-black text-white">
       <div className="fixed inset-0 bg-black" />
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 py-4 sm:px-7 lg:px-9">
@@ -32,12 +32,18 @@ export function AppShell({
           <div className="connect-wallet-wrap relative z-[91] shrink-0">{connectButton}</div>
         </header>
 
-        <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(390px,480px)] lg:gap-4">
-          <section className="relative z-0 mx-auto h-[min(70dvh,640px)] w-full min-w-0 max-w-[1080px] lg:h-[min(880px,calc(100dvh-92px))] lg:w-[calc(100%+180px)] lg:max-w-none lg:-translate-x-10">
+        <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
+          <div className="relative aspect-video max-h-[calc(100dvh-108px)] w-[min(100%,calc(177.7778dvh-192px))] overflow-hidden">
+            <div className="absolute inset-0 grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] xl:grid-cols-[minmax(0,1fr)_minmax(390px,448px)]">
+              <section className="relative z-0 h-full min-w-0">{visual}</section>
+              <section className="relative z-20 min-w-0">{children}</section>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:hidden">
+          <section className="relative z-0 mx-auto h-[min(70dvh,640px)] w-full min-w-0 max-w-[1080px]">
             {visual}
-          </section>
-          <section className="relative z-20 hidden max-h-[calc(100dvh-116px)] min-w-0 overflow-y-auto pr-1 lg:block">
-            {children}
           </section>
         </div>
 

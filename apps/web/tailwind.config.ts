@@ -59,10 +59,16 @@ const config: Config = {
           "0%, 100%": { opacity: "0.36" },
           "50%": { opacity: "0.72" },
         },
+        sway: {
+          "0%, 100%": { transform: "translateY(0px) rotate(0deg)" },
+          "25%": { transform: "translateY(-10px) rotate(1deg)" },
+          "75%": { transform: "translateY(10px) rotate(-1deg)" },
+        },
       },
       animation: {
         rain: "rain 16s linear infinite",
         "pulse-glow": "pulseGlow 3.8s ease-in-out infinite",
+        "raft-sway": "sway 8s ease-in-out infinite",
       },
     },
   },

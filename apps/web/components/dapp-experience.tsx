@@ -6,8 +6,6 @@ import { ConnectButton } from "@mysten/dapp-kit-react/ui";
 import { Providers } from "@/app/providers";
 import { AdminPanel } from "@/components/admin-panel";
 import { AppShell } from "@/components/app-shell";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MintPanel } from "@/components/mint-panel";
 import { dappConfig } from "@/lib/sui/config";
 import { objectOwnedByAddress, parseMintConfigObject, type MintConfigView } from "@/lib/sui/objects";
@@ -56,29 +54,6 @@ function LoopPreview() {
   );
 }
 
-function DeploymentNotice() {
-  if (dappConfig.isConfigured) {
-    return null;
-  }
-
-  return (
-    <Card className="border-[#ffb4ab]/30 bg-[#2a1718]/72">
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <Badge tone="danger">Setup Required</Badge>
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#ffdad6]">
-            {dappConfig.network}
-          </span>
-        </div>
-        <CardTitle className="text-base">Missing deployment variables</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm leading-6 text-[#ffdad6]">{dappConfig.missing.join(", ")}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
 function DappSurface() {
   const account = useCurrentAccount();
   const client = useCurrentClient();
@@ -95,6 +70,12 @@ function DappSurface() {
 
   const deployment = useMemo(() => (dappConfig.isConfigured ? dappConfig : null), []);
   const accountAddress = account?.address;
+
+  useEffect(() => {
+    if (!dappConfig.isConfigured) {
+      console.warn("[Outage Chronicles] Missing deployment variables:", dappConfig.missing);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!deployment) {
@@ -250,7 +231,6 @@ function DappSurface() {
       visual={<LoopPreview />}
     >
       <div className="space-y-4">
-        <DeploymentNotice />
         {isLoading ? (
           <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#a6e6ff]">
             Syncing on-chain state
