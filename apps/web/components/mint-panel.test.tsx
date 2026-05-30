@@ -109,4 +109,40 @@ describe("MintPanel", () => {
     expect(container.innerHTML).toContain("animate-raft-sway");
     expect(container.innerHTML).not.toContain("group-hover:scale");
   });
+
+  it("uses the compact mint card footprint", () => {
+    const { container } = render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(container.innerHTML).toContain("max-w-[18.75rem]");
+    expect(container.innerHTML).not.toContain("max-w-md");
+  });
+
+  it("right-aligns and softens the card until interaction", () => {
+    const { container } = render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(container.innerHTML).toContain("lg:ml-auto");
+    expect(container.innerHTML).toContain("lg:opacity-70");
+    expect(container.innerHTML).toContain("lg:hover:opacity-100");
+    expect(container.innerHTML).toContain("lg:focus-within:opacity-100");
+  });
 });
