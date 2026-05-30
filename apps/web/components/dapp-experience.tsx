@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount, useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { ConnectButton } from "@mysten/dapp-kit-react/ui";
 import { Providers } from "@/app/providers";
@@ -35,21 +35,41 @@ function isFailedExecution(result: unknown) {
   return executed.$kind === "FailedTransaction" || executed.FailedTransaction?.status?.success === false;
 }
 
-function LoopPreview() {
+export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+
+    if (!video) {
+      return;
+    }
+
+    if (!isActive) {
+      video.pause();
+      return;
+    }
+
+    void video.play();
+  }, [isActive]);
+
   return (
-    <div className="pointer-events-none relative h-full w-full overflow-visible">
+    <div className="pointer-events-none relative h-full w-full overflow-hidden">
       <video
-        autoPlay
-        className="absolute left-[46%] top-1/2 h-[166%] w-[166%] -translate-x-1/2 -translate-y-1/2 object-cover opacity-90"
+        ref={videoRef}
+        autoPlay={isActive}
+        className={`absolute inset-0 h-full w-full object-cover object-[42%_50%] saturate-[0.92] contrast-[1.04] ${
+          isActive ? "opacity-[0.82]" : "opacity-70 grayscale"
+        }`}
         loop
         muted
         playsInline
         preload="auto"
         src="/bg.mp4"
       />
-      <div className="absolute -inset-[34%] bg-[radial-gradient(ellipse_at_42%_48%,rgba(0,0,0,0.02)_0%,rgba(0,0,0,0.1)_20%,rgba(0,0,0,0.44)_46%,rgba(0,0,0,0.84)_70%,#000_100%)]" />
-      <div className="absolute -inset-[34%] bg-[linear-gradient(90deg,#000_0%,rgba(0,0,0,0.78)_7%,rgba(0,0,0,0.48)_22%,rgba(0,0,0,0.16)_42%,transparent_58%,rgba(0,0,0,0.84)_84%,#000_100%)]" />
-      <div className="absolute -inset-[34%] bg-[linear-gradient(180deg,#000_0%,rgba(0,0,0,0.82)_16%,rgba(0,0,0,0.14)_38%,transparent_52%,rgba(0,0,0,0.68)_78%,#000_100%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(3,6,12,0.16)_0%,rgba(3,6,12,0.04)_34%,rgba(3,6,12,0.14)_68%,rgba(3,6,12,0.32)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_34%_52%,rgba(173,199,255,0.06)_0%,rgba(20,31,48,0.08)_40%,rgba(0,0,0,0.24)_100%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_0%,rgba(0,0,0,0.12)_22%,transparent_50%,rgba(0,0,0,0.16)_80%,rgba(0,0,0,0.46)_100%)]" />
     </div>
   );
 }
@@ -73,7 +93,7 @@ function DappSurface() {
 
   useEffect(() => {
     if (!dappConfig.isConfigured) {
-      console.warn("[Outage Chronicles] Missing deployment variables:", dappConfig.missing);
+      console.warn("[Outage Concert] Missing deployment variables:", dappConfig.missing);
     }
   }, []);
 
@@ -228,7 +248,7 @@ function DappSurface() {
       isMobileMintOpen={isMintSheetOpen}
       onMobileMintClose={() => setIsMintSheetOpen(false)}
       onMobileMintOpen={() => setIsMintSheetOpen(true)}
-      visual={<LoopPreview />}
+      visual={(isConcertStarted) => <LoopPreview isActive={isConcertStarted} />}
     >
       <div className="space-y-4">
         {isLoading ? (

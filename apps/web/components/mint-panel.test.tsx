@@ -58,4 +58,21 @@ describe("MintPanel", () => {
 
     expect(screen.getByRole("button", { name: "Mint Now" })).toBeDisabled();
   });
+
+  it("keeps the card motion animation", () => {
+    const { container } = render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(container.innerHTML).toContain("animate-raft-sway");
+    expect(container.innerHTML).not.toContain("group-hover:scale");
+  });
 });

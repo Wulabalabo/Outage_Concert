@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Outage Chronicles",
-  description: "Mint Sui outage chronicle NFTs.",
+  title: "Outage Concert",
+  description: "Mint Sui outage concert NFTs.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

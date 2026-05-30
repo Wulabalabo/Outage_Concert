@@ -1,0 +1,100 @@
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppShell } from "./app-shell";
+
+function renderShell() {
+  return render(
+    <AppShell
+      connectButton={<button type="button">Connect</button>}
+      isMobileMintOpen={false}
+      onMobileMintClose={vi.fn()}
+      onMobileMintOpen={vi.fn()}
+      visual={(isConcertStarted) => (
+        <div data-started={isConcertStarted ? "true" : "false"} data-testid="visual">
+          Video
+        </div>
+      )}
+    >
+      <div>Mint controls</div>
+    </AppShell>,
+  );
+}
+
+describe("AppShell", () => {
+  beforeEach(() => {
+    Object.defineProperty(window.HTMLMediaElement.prototype, "play", {
+      configurable: true,
+      value: vi.fn().mockResolvedValue(undefined),
+    });
+    Object.defineProperty(window.HTMLMediaElement.prototype, "pause", {
+      configurable: true,
+      value: vi.fn(),
+    });
+  });
+
+  it("uses the Outage Concert brand and larger header controls", () => {
+    renderShell();
+
+    expect(screen.getByText("Outage Concert")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-logo")).toHaveClass("h-11", "w-11", "sm:h-14", "sm:w-14");
+    expect(screen.getByTestId("connect-wallet-wrap")).toHaveClass("scale-[1.08]");
+  });
+
+  it("reserves lower page space for future lyrics", () => {
+    renderShell();
+
+    expect(screen.getByTestId("lyrics-reserve")).toHaveClass("h-20", "lg:h-24");
+  });
+
+  it("shows the pre-concert gate before media and mint controls start", () => {
+    renderShell();
+
+    const audio = document.querySelector("audio");
+
+    expect(audio).toHaveAttribute("src", "/bg.mp3");
+    expect(audio).not.toHaveAttribute("autoplay");
+    expect(window.HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Start Concert" })).toBeInTheDocument();
+    expect(screen.queryByText("Mint controls")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mute background song" })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "false");
+  });
+
+  it("starts media and reveals mint controls after Start Concert", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: "Start Concert" })).not.toBeInTheDocument();
+    expect(screen.getByText("Mint controls")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mute background song" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "true");
+  });
+
+  it("uses a speaker control for muting without sitting flush against wallet controls", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const speakerButton = await screen.findByRole("button", { name: "Mute background song" });
+
+    expect(screen.getByTestId("header-actions")).toHaveClass("gap-6");
+    expect(speakerButton).toHaveAttribute("title", "Mute background song");
+    fireEvent.click(speakerButton);
+
+    expect(screen.getByRole("button", { name: "Unmute background song" })).toBeInTheDocument();
+    expect(document.querySelector("audio")).toHaveProperty("muted", true);
+  });
+
+  it("keeps the desktop video stage from being hidden by a near-black overlay", () => {
+    const { container } = renderShell();
+
+    expect(screen.getAllByTestId("visual")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    expect(screen.getByText("Mint controls")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-panel-frame")).toHaveClass("overflow-visible", "p-7");
+    expect(container.innerHTML).not.toContain("rgba(0,0,0,0.88)");
+  });
+});

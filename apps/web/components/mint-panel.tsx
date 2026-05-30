@@ -55,7 +55,7 @@ export function MintPanel(props: MintPanelProps) {
 
         <div className="space-y-4">
           <button
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#adc7ff]/20 bg-[#1a73e8]/90 py-4 font-mono text-sm font-bold uppercase tracking-wider text-white shadow-[0_0_20px_rgba(26,115,232,0.4)] backdrop-blur-md transition-all duration-300 hover:bg-[#1a73e8] hover:shadow-[0_0_30px_rgba(26,115,232,0.8)] group-hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-55"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#adc7ff]/20 bg-[#1a73e8]/90 py-4 font-mono text-sm font-bold uppercase tracking-wider text-white shadow-[0_0_20px_rgba(26,115,232,0.4)] backdrop-blur-md transition-all duration-300 hover:bg-[#1a73e8] hover:shadow-[0_0_30px_rgba(26,115,232,0.8)] disabled:cursor-not-allowed disabled:opacity-55"
             disabled={disabled}
             onClick={props.onMint}
             type="button"

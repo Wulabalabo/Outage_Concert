@@ -1,4 +1,7 @@
-import { Droplet, X } from "lucide-react";
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Droplet, Volume2, VolumeX, X } from "lucide-react";
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -6,8 +9,24 @@ type AppShellProps = {
   isMobileMintOpen: boolean;
   onMobileMintClose: () => void;
   onMobileMintOpen: () => void;
-  visual: React.ReactNode;
+  visual: (isConcertStarted: boolean) => React.ReactNode;
 };
+
+function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMuted: () => void }) {
+  return (
+    <div className="relative z-[91] shrink-0">
+      <button
+        aria-label={isMuted ? "Unmute background song" : "Mute background song"}
+        className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#dce9ff] shadow-[0_14px_36px_rgba(0,0,0,0.32)] backdrop-blur-xl transition hover:bg-white/16 sm:h-14 sm:w-14"
+        onClick={onToggleMuted}
+        title={isMuted ? "Unmute background song" : "Mute background song"}
+        type="button"
+      >
+        {isMuted ? <VolumeX className="h-5 w-5 sm:h-6 sm:w-6" /> : <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />}
+      </button>
+    </div>
+  );
+}
 
 export function AppShell({
   children,
@@ -17,51 +36,136 @@ export function AppShell({
   onMobileMintOpen,
   visual,
 }: AppShellProps) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [isConcertStarted, setIsConcertStarted] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.muted = isMuted;
+    }
+  }, [isMuted]);
+
+  const startConcert = useCallback(async () => {
+    setIsConcertStarted(true);
+    setIsMuted(false);
+
+    const audio = audioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    audio.muted = false;
+
+    try {
+      await audio.play();
+    } catch {
+      setIsMuted(true);
+    }
+  }, []);
+
+  const toggleMuted = useCallback(() => {
+    const nextMuted = !isMuted;
+    const audio = audioRef.current;
+
+    setIsMuted(nextMuted);
+
+    if (!audio) {
+      return;
+    }
+
+    audio.muted = nextMuted;
+
+    if (!nextMuted) {
+      void audio.play();
+    }
+  }, [isMuted]);
+
   return (
     <main className="relative isolate h-dvh overflow-hidden bg-black text-white">
       <div className="fixed inset-0 bg-black" />
+      <audio ref={audioRef} loop preload="auto" src="/bg.mp3" />
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 py-4 sm:px-7 lg:px-9">
-        <header className="relative z-[90] flex shrink-0 items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center text-[#237bff] sm:h-9 sm:w-9">
-              <Droplet className="h-8 w-8 stroke-[2.2] sm:h-9 sm:w-9" />
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 pt-4 sm:px-7 lg:px-9">
+        <header className="relative z-[90] flex shrink-0 items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <span data-testid="brand-logo" className="grid h-11 w-11 shrink-0 place-items-center text-[#237bff] sm:h-14 sm:w-14">
+              <Droplet className="h-10 w-10 stroke-[2.2] sm:h-12 sm:w-12" />
             </span>
-            <h1 className="truncate text-base font-bold tracking-normal sm:text-2xl">Outage Chronicles</h1>
+            <h1 className="truncate text-xl font-bold tracking-normal sm:text-4xl">Outage Concert</h1>
           </div>
-          <div className="connect-wallet-wrap relative z-[91] shrink-0">{connectButton}</div>
+          <div data-testid="header-actions" className="flex shrink-0 items-center gap-6">
+            {isConcertStarted ? <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} /> : null}
+            <div data-testid="connect-wallet-wrap" className="connect-wallet-wrap relative z-[91] shrink-0 origin-right scale-[1.08]">
+              {connectButton}
+            </div>
+          </div>
         </header>
 
         <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
-          <div className="relative aspect-video max-h-[calc(100dvh-108px)] w-[min(100%,calc(177.7778dvh-192px))] overflow-hidden">
-            <div className="absolute inset-0 grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] xl:grid-cols-[minmax(0,1fr)_minmax(390px,448px)]">
-              <section className="relative z-0 h-full min-w-0">{visual}</section>
-              <section className="relative z-20 min-w-0">{children}</section>
-            </div>
+          <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
+            <section className="absolute inset-0 z-0">{visual(isConcertStarted)}</section>
+            <div className="absolute inset-y-0 right-0 z-10 w-[42%] bg-[linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
+            {isConcertStarted ? (
+              <section className="relative z-20 flex h-full min-w-0 items-center justify-end px-4 py-5 xl:px-7">
+                <div data-testid="desktop-panel-frame" className="max-h-full w-full max-w-[484px] overflow-visible p-7">
+                  <div className="max-h-full overflow-y-auto px-3 py-4">{children}</div>
+                </div>
+              </section>
+            ) : null}
           </div>
         </div>
 
         <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:hidden">
-          <section className="relative z-0 mx-auto h-[min(70dvh,640px)] w-full min-w-0 max-w-[1080px]">
-            {visual}
+          <section className="relative z-0 mx-auto h-[min(58dvh,560px)] w-full min-w-0 max-w-[1080px]">
+            {visual(isConcertStarted)}
           </section>
         </div>
 
-        <div className="relative z-[80] shrink-0 pb-1 lg:hidden">
-          <button
-            className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#1976ff] text-lg font-bold shadow-[0_18px_44px_rgba(25,118,255,0.38)]"
-            onClick={onMobileMintOpen}
-            type="button"
-          >
-            <Droplet className="h-6 w-6" />
-            Mint Now
-          </button>
-        </div>
+        {isConcertStarted ? (
+          <div className="relative z-[80] shrink-0 pb-1 lg:hidden">
+            <button
+              className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#1976ff] text-lg font-bold shadow-[0_18px_44px_rgba(25,118,255,0.38)]"
+              onClick={onMobileMintOpen}
+              type="button"
+            >
+              <Droplet className="h-6 w-6" />
+              Mint Now
+            </button>
+          </div>
+        ) : null}
+
+        {!isConcertStarted ? (
+          <div className="absolute inset-0 z-[70] grid place-items-center px-6">
+            <button
+              className="rounded-2xl border border-[#adc7ff]/35 bg-[#1976ff]/95 px-8 py-5 font-mono text-base font-bold uppercase tracking-[0.16em] text-white shadow-[0_24px_70px_rgba(25,118,255,0.36)] backdrop-blur-xl transition hover:bg-[#1976ff] sm:px-12 sm:py-6 sm:text-lg"
+              onClick={() => void startConcert()}
+              type="button"
+            >
+              Start Concert
+            </button>
+          </div>
+        ) : null}
+
+        {/*
+          The lower band is intentionally empty for future lyric content.
+        */}
+        <div
+          aria-hidden
+          className="relative z-10 h-20 shrink-0 border-t border-white/10 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))] lg:h-24"
+          data-testid="lyrics-reserve"
+        />
       </div>
 
-      {isMobileMintOpen ? (
+      {isMobileMintOpen && isConcertStarted ? (
         <div className="fixed inset-0 z-30 bg-black/72 backdrop-blur-sm lg:hidden">
-          <button aria-label="Close mint panel" className="absolute inset-0 h-full w-full" onClick={onMobileMintClose} type="button" />
+          <button
+            aria-label="Close mint panel"
+            className="absolute inset-0 h-full w-full"
+            onClick={onMobileMintClose}
+            type="button"
+          />
           <div className="absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-2xl border border-[#2c3440] bg-[#050911] p-4 shadow-[0_-28px_80px_rgba(0,0,0,0.72)]">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#5b9cff]">Mint Panel</span>
