@@ -1,0 +1,61 @@
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { MintPanel } from "./mint-panel";
+
+const openConfig = {
+  name: "Sui Outage #3",
+  description: "Mint your outage record.",
+  mintEnabled: true,
+  mintCount: 10,
+};
+
+describe("MintPanel", () => {
+  it("disables minting when the wallet is disconnected", () => {
+    render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected={false}
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Connect Wallet First" })).toBeDisabled();
+  });
+
+  it("disables minting when public mint is paused", () => {
+    render(
+      <MintPanel
+        config={{ ...openConfig, mintEnabled: false }}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Mint Paused" })).toBeDisabled();
+  });
+
+  it("disables minting when avatar image is empty", () => {
+    render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl=""
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Avatar Required" })).toBeDisabled();
+  });
+});

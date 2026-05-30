@@ -1,0 +1,6 @@
+[package]
+name = "outage_chronicles"
+edition = "2024.beta"
+
+[addresses]
+outage_chronicles = "0x0"

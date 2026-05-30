@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 225 30% 6%;
+  --foreground: 225 22% 90%;
+  --card: 224 23% 13%;
+  --card-foreground: 225 22% 90%;
+  --popover: 224 23% 13%;
+  --popover-foreground: 225 22% 90%;
+  --primary: 214 82% 51%;
+  --primary-foreground: 218 100% 96%;
+  --secondary: 191 100% 50%;
+  --secondary-foreground: 194 100% 13%;
+  --muted: 222 18% 17%;
+  --muted-foreground: 223 18% 74%;
+  --accent: 263 100% 50%;
+  --accent-foreground: 263 100% 95%;
+  --destructive: 6 100% 85%;
+  --destructive-foreground: 353 100% 22%;
+  --border: 222 13% 29%;
+  --input: 222 13% 29%;
+  --ring: 217 100% 84%;
+  --radius: 0.5rem;
+  --font-geist: Arial, Helvetica, sans-serif;
+  --font-sora: Arial, Helvetica, sans-serif;
+  --font-jetbrains: "Cascadia Mono", "Consolas", monospace;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+html,
+body {
+  height: 100%;
+  min-height: 100%;
+  background: #0b0e14;
+  color: hsl(var(--foreground));
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+mysten-dapp-kit-connect-button {
+  --primary: #1976ff;
+  --primary-foreground: #ffffff;
+  --radius: 12px;
+  --font-sans: var(--font-geist);
+  --font-semibold: 700;
+  --cursor-button: pointer;
+}
+
+mysten-dapp-kit-connect-button::part(trigger) {
+  min-height: 48px;
+  border-radius: 12px;
+  padding: 0 24px;
+  font-size: 18px;
+  box-shadow: 0 16px 40px rgba(25, 118, 255, 0.32);
+}
+
+@media (max-width: 640px) {
+  mysten-dapp-kit-connect-button::part(trigger) {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+
+.mint-range {
+  accent-color: #237bff;
+}
+
+.mint-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.mint-range::-webkit-slider-thumb {
+  margin-top: -5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
