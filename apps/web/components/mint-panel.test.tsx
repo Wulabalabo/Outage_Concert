@@ -8,6 +8,7 @@ const openConfig = {
   description: "Mint your outage record.",
   mintEnabled: true,
   mintCount: 10,
+  maxMintCount: 42,
 };
 
 describe("MintPanel", () => {
@@ -49,6 +50,39 @@ describe("MintPanel", () => {
         config={openConfig}
         deploymentReady
         imageUrl=""
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Mint Now" })).toBeDisabled();
+  });
+
+  it("shows the on-chain supply cap", () => {
+    render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
+        isMinting={false}
+        walletConnected
+        onImageUrlChange={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("10")).toBeInTheDocument();
+    expect(screen.getByText("/ 42")).toBeInTheDocument();
+  });
+
+  it("disables minting when max supply is reached", () => {
+    render(
+      <MintPanel
+        config={{ ...openConfig, mintCount: 42 }}
+        deploymentReady
+        imageUrl="https://example.com/outage.png"
         isMinting={false}
         walletConnected
         onImageUrlChange={vi.fn()}

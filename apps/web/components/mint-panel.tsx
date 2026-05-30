@@ -14,11 +14,15 @@ type MintPanelProps = {
 };
 
 export function MintPanel(props: MintPanelProps) {
+  const maxSupplyReached = props.config ? props.config.mintCount >= props.config.maxMintCount : false;
+  const mintedCount = props.config ? props.config.mintCount.toLocaleString("en-US") : "--";
+  const maxMintCount = props.config ? props.config.maxMintCount.toLocaleString("en-US") : "--";
   const disabled =
     !props.deploymentReady ||
     !props.walletConnected ||
     !props.config ||
     !props.config.mintEnabled ||
+    maxSupplyReached ||
     !props.imageUrl.trim() ||
     props.isMinting;
 
@@ -48,8 +52,8 @@ export function MintPanel(props: MintPanelProps) {
         <div className="flex items-center justify-between border-y border-white/10 py-4 font-mono text-sm drop-shadow-md">
           <span className="text-gray-300">Supply</span>
           <div>
-            <span className="text-[#e1e2eb]">10,000</span>
-            <span className="text-gray-400"> / 10,000</span>
+            <span className="text-[#e1e2eb]">{mintedCount}</span>
+            <span className="text-gray-400"> / {maxMintCount}</span>
           </div>
         </div>
 

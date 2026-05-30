@@ -12,6 +12,10 @@ export function adminSetMintEnabledTarget(packageId: string) {
   return `${packageId}::outage_chronicles::set_mint_enabled`;
 }
 
+export function adminSetMaxMintCountTarget(packageId: string) {
+  return `${packageId}::outage_chronicles::set_max_mint_count`;
+}
+
 export function buildMintTransaction(options: {
   packageId: string;
   mintConfigId: string;
@@ -58,6 +62,24 @@ export function buildSetMintEnabledTransaction(options: {
       tx.object(options.adminCapId),
       tx.object(options.mintConfigId),
       tx.pure.bool(options.enabled),
+    ],
+  });
+  return tx;
+}
+
+export function buildSetMaxMintCountTransaction(options: {
+  packageId: string;
+  adminCapId: string;
+  mintConfigId: string;
+  maxMintCount: number;
+}) {
+  const tx = new Transaction();
+  tx.moveCall({
+    target: adminSetMaxMintCountTarget(options.packageId),
+    arguments: [
+      tx.object(options.adminCapId),
+      tx.object(options.mintConfigId),
+      tx.pure.u64(options.maxMintCount),
     ],
   });
   return tx;

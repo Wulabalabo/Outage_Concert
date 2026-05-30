@@ -12,7 +12,9 @@ type AdminPanelProps = {
   description: string;
   isMintEnabled: boolean;
   isPending: boolean;
+  maxMintCount: number;
   onSaveMetadata: (name: string, description: string) => void;
+  onSetMaxMintCount: (maxMintCount: number) => void;
   onSetMintEnabled: (enabled: boolean) => void;
 };
 
@@ -21,17 +23,24 @@ export function AdminPanel({
   isAdmin,
   isMintEnabled,
   isPending,
+  maxMintCount,
   name,
   onSaveMetadata,
+  onSetMaxMintCount,
   onSetMintEnabled,
 }: AdminPanelProps) {
   const [draftName, setDraftName] = useState(name);
   const [draftDescription, setDraftDescription] = useState(description);
+  const [draftMaxMintCount, setDraftMaxMintCount] = useState(String(maxMintCount));
+  const parsedMaxMintCount = Number(draftMaxMintCount);
+  const canSaveMaxMintCount =
+    draftMaxMintCount.trim() !== "" && Number.isSafeInteger(parsedMaxMintCount) && parsedMaxMintCount >= 0;
 
   useEffect(() => {
     setDraftName(name);
     setDraftDescription(description);
-  }, [name, description]);
+    setDraftMaxMintCount(String(maxMintCount));
+  }, [name, description, maxMintCount]);
 
   if (!isAdmin) {
     return null;
@@ -58,6 +67,17 @@ export function AdminPanel({
           <Textarea value={draftDescription} onChange={(event) => setDraftDescription(event.target.value)} />
         </label>
 
+        <label className="space-y-2 text-sm">
+          <span className="text-[#c1c6d6]">Max Mint Count</span>
+          <Input
+            min={0}
+            step={1}
+            type="number"
+            value={draftMaxMintCount}
+            onChange={(event) => setDraftMaxMintCount(event.target.value)}
+          />
+        </label>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <Button
             disabled={isPending || !draftName.trim() || !draftDescription.trim()}
@@ -76,6 +96,14 @@ export function AdminPanel({
             {isMintEnabled ? "Pause Mint" : "Open Mint"}
           </Button>
         </div>
+        <Button
+          disabled={isPending || !canSaveMaxMintCount}
+          onClick={() => onSetMaxMintCount(parsedMaxMintCount)}
+          type="button"
+          variant="secondary"
+        >
+          Save Max
+        </Button>
       </CardContent>
     </Card>
   );

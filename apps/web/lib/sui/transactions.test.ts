@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adminSetMetadataTarget,
+  adminSetMaxMintCountTarget,
   adminSetMintEnabledTarget,
   mintTarget,
 } from "./transactions";
@@ -16,5 +17,9 @@ describe("transaction targets", () => {
 
   it("builds the admin mint switch target", () => {
     expect(adminSetMintEnabledTarget("0x123")).toBe("0x123::outage_chronicles::set_mint_enabled");
+  });
+
+  it("builds the admin max mint count target", () => {
+    expect(adminSetMaxMintCountTarget("0x123")).toBe("0x123::outage_chronicles::set_max_mint_count");
   });
 });

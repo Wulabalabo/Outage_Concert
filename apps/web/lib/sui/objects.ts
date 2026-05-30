@@ -3,6 +3,7 @@ export type MintConfigView = {
   description: string;
   mintEnabled: boolean;
   mintCount: number;
+  maxMintCount: number;
 };
 
 type MoveObjectContent = {
@@ -77,8 +78,9 @@ export function parseMintConfigObject(response: SuiObjectResponseLike): MintConf
   const description = asString(fields.description);
   const mintEnabled = asBoolean(fields.mint_enabled);
   const mintCount = asNumber(fields.mint_count);
+  const maxMintCount = asNumber(fields.max_mint_count);
 
-  if (name === null || description === null || mintEnabled === null || mintCount === null) {
+  if (name === null || description === null || mintEnabled === null || mintCount === null || maxMintCount === null) {
     return null;
   }
 
@@ -87,6 +89,7 @@ export function parseMintConfigObject(response: SuiObjectResponseLike): MintConf
     description,
     mintEnabled,
     mintCount,
+    maxMintCount,
   };
 }
 

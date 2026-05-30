@@ -12,6 +12,7 @@ describe("parseMintConfigObject", () => {
             description: "Mint your outage record.",
             mint_enabled: true,
             mint_count: "10",
+            max_mint_count: "42",
           },
         },
       },
@@ -22,6 +23,7 @@ describe("parseMintConfigObject", () => {
       description: "Mint your outage record.",
       mintEnabled: true,
       mintCount: 10,
+      maxMintCount: 42,
     });
   });
 
@@ -33,6 +35,7 @@ describe("parseMintConfigObject", () => {
           description: "Mint the next outage record.",
           mint_enabled: false,
           mint_count: "3",
+          max_mint_count: "10000",
         },
       },
     });
@@ -42,6 +45,7 @@ describe("parseMintConfigObject", () => {
       description: "Mint the next outage record.",
       mintEnabled: false,
       mintCount: 3,
+      maxMintCount: 10000,
     });
   });
 

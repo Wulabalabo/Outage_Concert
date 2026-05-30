@@ -11,6 +11,7 @@ import { dappConfig } from "@/lib/sui/config";
 import { objectOwnedByAddress, parseMintConfigObject, type MintConfigView } from "@/lib/sui/objects";
 import {
   buildMintTransaction,
+  buildSetMaxMintCountTransaction,
   buildSetMetadataTransaction,
   buildSetMintEnabledTransaction,
 } from "@/lib/sui/transactions";
@@ -242,6 +243,34 @@ function DappSurface() {
     [deployment, execute],
   );
 
+  const handleSetMaxMintCount = useCallback(
+    async (maxMintCount: number) => {
+      if (!deployment) {
+        return;
+      }
+
+      setIsAdminPending(true);
+      setError(undefined);
+      setDigest(undefined);
+
+      try {
+        await execute(
+          buildSetMaxMintCountTransaction({
+            packageId: deployment.packageId,
+            adminCapId: deployment.adminCapId,
+            mintConfigId: deployment.mintConfigId,
+            maxMintCount,
+          }),
+        );
+      } catch (adminError) {
+        setError(getErrorMessage(adminError));
+      } finally {
+        setIsAdminPending(false);
+      }
+    },
+    [deployment, execute],
+  );
+
   return (
     <AppShell
       connectButton={<ConnectButton />}
@@ -272,8 +301,10 @@ function DappSurface() {
           isAdmin={isAdmin}
           isMintEnabled={config?.mintEnabled ?? false}
           isPending={isAdminPending}
+          maxMintCount={config?.maxMintCount ?? 0}
           name={config?.name ?? ""}
           onSaveMetadata={handleSaveMetadata}
+          onSetMaxMintCount={handleSetMaxMintCount}
           onSetMintEnabled={handleSetMintEnabled}
         />
       </div>

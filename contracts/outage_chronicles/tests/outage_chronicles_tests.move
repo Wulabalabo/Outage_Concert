@@ -16,6 +16,7 @@ fun init_starts_paused() {
     scenario.next_tx(ADMIN);
     let config: MintConfig = scenario.take_shared();
     assert!(!outage_chronicles::mint_enabled(&config), 0);
+    assert!(outage_chronicles::max_mint_count(&config) == 10000, 1);
     ts::return_shared(config);
 
     scenario.end();
@@ -38,6 +39,7 @@ fun admin_updates_metadata_and_toggle() {
         b"An admin-defined outage chronicle.".to_string(),
     );
     outage_chronicles::set_mint_enabled(&cap, &mut config, true);
+    outage_chronicles::set_max_mint_count(&cap, &mut config, 42);
 
     assert!(outage_chronicles::config_name(&config) == b"Outage Genesis".to_string(), 0);
     assert!(
@@ -45,6 +47,7 @@ fun admin_updates_metadata_and_toggle() {
         1,
     );
     assert!(outage_chronicles::mint_enabled(&config), 2);
+    assert!(outage_chronicles::max_mint_count(&config) == 42, 3);
 
     scenario.return_to_sender(cap);
     ts::return_shared(config);
@@ -82,6 +85,34 @@ fun mint_requires_image_url() {
     scenario.next_tx(USER);
     let mut config: MintConfig = scenario.take_shared();
     outage_chronicles::mint(&mut config, b"".to_string(), scenario.ctx());
+
+    abort
+}
+
+#[test]
+#[expected_failure(abort_code = outage_chronicles::EMaxMintReached)]
+fun mint_aborts_when_max_supply_reached() {
+    let mut scenario = ts::begin(ADMIN);
+
+    outage_chronicles::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut config: MintConfig = scenario.take_shared();
+    outage_chronicles::set_mint_enabled(&cap, &mut config, true);
+    outage_chronicles::set_max_mint_count(&cap, &mut config, 1);
+    scenario.return_to_sender(cap);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage_chronicles::mint(&mut config, b"https://example.com/one.png".to_string(), scenario.ctx());
+    assert!(outage_chronicles::mint_count(&config) == 1, 0);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage_chronicles::mint(&mut config, b"https://example.com/two.png".to_string(), scenario.ctx());
 
     abort
 }
