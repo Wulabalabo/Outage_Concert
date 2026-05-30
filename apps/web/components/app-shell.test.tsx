@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
 function renderShell() {
@@ -23,6 +23,13 @@ function renderShell() {
 
 describe("AppShell", () => {
   beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        text: vi.fn().mockResolvedValue("[00:01.000]First lyric\n[00:03.500]Second lyric"),
+      }),
+    );
     Object.defineProperty(window.HTMLMediaElement.prototype, "play", {
       configurable: true,
       value: vi.fn().mockResolvedValue(undefined),
@@ -31,6 +38,10 @@ describe("AppShell", () => {
       configurable: true,
       value: vi.fn(),
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("uses the Outage Concert brand and larger header controls", () => {
@@ -45,6 +56,56 @@ describe("AppShell", () => {
     renderShell();
 
     expect(screen.getByTestId("lyrics-reserve")).toHaveClass("h-20", "lg:h-24");
+  });
+
+  it("loads LRC lyrics and reveals the current lyric progressively", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const audio = document.querySelector("audio");
+    expect(audio).not.toBeNull();
+    expect(fetch).toHaveBeenCalledWith("/bg.lrc");
+
+    audio!.currentTime = 1;
+    fireEvent(audio!, new Event("timeupdate"));
+
+    await waitFor(() => expect(screen.getByTestId("current-lyric")).toHaveTextContent("F"));
+
+    audio!.currentTime = 3.5;
+    fireEvent(audio!, new Event("timeupdate"));
+
+    await waitFor(() => expect(screen.getByTestId("current-lyric")).toHaveTextContent("S"));
+  });
+
+  it("styles the lyric line as a larger raised caption with looser spacing", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const lyric = await screen.findByTestId("current-lyric");
+
+    expect(lyric).toHaveClass("text-3xl", "sm:text-4xl", "lg:text-5xl", "tracking-[0.14em]", "uppercase");
+    expect(lyric).toHaveClass("-translate-y-3", "lg:-translate-y-5");
+  });
+
+  it("slides the previous lyric left when the next lyric starts", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const audio = document.querySelector("audio");
+    expect(audio).not.toBeNull();
+
+    audio!.currentTime = 1;
+    fireEvent(audio!, new Event("timeupdate"));
+    await waitFor(() => expect(screen.getByTestId("current-lyric")).toHaveTextContent("F"));
+
+    audio!.currentTime = 3.5;
+    fireEvent(audio!, new Event("timeupdate"));
+
+    await waitFor(() => expect(screen.getByTestId("previous-lyric")).toHaveTextContent("FIRST LYRIC"));
+    expect(screen.getByTestId("previous-lyric")).toHaveClass("animate-[lyric-slide-left_520ms_ease-out_forwards]");
   });
 
   it("shows the pre-concert gate before media and mint controls start", () => {

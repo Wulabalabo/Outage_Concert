@@ -52,12 +52,31 @@ textarea {
 }
 
 mysten-dapp-kit-connect-button {
+  /* dApp Kit consumes raw CSS colors from these variables, not Tailwind HSL fragments. */
+  --background: hsl(224 23% 13%);
+  --foreground: hsl(225 22% 90%);
   --primary: #1976ff;
   --primary-foreground: #ffffff;
+  --secondary: hsl(222 18% 17%);
+  --secondary-foreground: hsl(225 22% 90%);
+  --muted: hsl(222 18% 17%);
+  --muted-foreground: hsl(223 18% 74%);
+  --accent: hsl(263 100% 50%);
+  --accent-foreground: hsl(263 100% 95%);
+  --border: hsl(222 13% 29%);
+  --input: hsl(222 13% 29%);
+  --popover: hsl(224 23% 13%);
+  --popover-foreground: hsl(225 22% 90%);
+  --ring: hsl(217 100% 84%);
+  --destructive: hsl(6 100% 85%);
+  --positive: hsl(153 73% 65%);
   --radius: 12px;
   --font-sans: var(--font-geist);
+  --font-medium: 500;
   --font-semibold: 700;
   --cursor-button: pointer;
+  --cursor-menu-item: pointer;
+  --cursor-radio: pointer;
 }
 
 mysten-dapp-kit-connect-button::part(trigger) {
@@ -88,6 +107,18 @@ mysten-dapp-kit-connect-button::part(trigger) {
 
 .mint-range::-webkit-slider-thumb {
   margin-top: -5px;
+}
+
+@keyframes lyric-slide-left {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, var(--lyric-y, -0.75rem), 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-44vw, var(--lyric-y, -0.75rem), 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

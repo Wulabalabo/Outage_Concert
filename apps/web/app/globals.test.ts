@@ -1,0 +1,21 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const globalsCss = readFileSync("app/globals.css", "utf8");
+
+function getRuleBody(selector: string) {
+  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return globalsCss.match(new RegExp(`${escapedSelector}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? "";
+}
+
+describe("global CSS dApp Kit theme", () => {
+  it("uses complete CSS color values for dApp Kit popovers and modals", () => {
+    const dappKitTheme = getRuleBody("mysten-dapp-kit-connect-button");
+
+    expect(dappKitTheme).toMatch(/--background:\s*(?:hsl|rgb|oklch)\(/);
+    expect(dappKitTheme).toMatch(/--foreground:\s*(?:hsl|rgb|oklch)\(/);
+    expect(dappKitTheme).toMatch(/--popover:\s*(?:hsl|rgb|oklch)\(/);
+    expect(dappKitTheme).toMatch(/--popover-foreground:\s*(?:hsl|rgb|oklch)\(/);
+    expect(dappKitTheme).toMatch(/--border:\s*(?:hsl|rgb|oklch)\(/);
+  });
+});

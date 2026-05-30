@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Droplet, Volume2, VolumeX, X } from "lucide-react";
+import { buildLyricGlyphs, getLyricFrame, parseLrc, type LyricFrame, type LyricLine } from "@/lib/lyrics";
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -10,6 +11,12 @@ type AppShellProps = {
   onMobileMintClose: () => void;
   onMobileMintOpen: () => void;
   visual: (isConcertStarted: boolean) => React.ReactNode;
+};
+
+const EMPTY_LYRIC_FRAME: LyricFrame = {
+  fullText: "",
+  lineIndex: -1,
+  revealedText: "",
 };
 
 function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMuted: () => void }) {
@@ -28,6 +35,25 @@ function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMut
   );
 }
 
+function LyricGlyphLine({ text }: { text: string }) {
+  return (
+    <>
+      {buildLyricGlyphs(text).map((glyph, index) => (
+        <span
+          className={
+            glyph.isEmphasized
+              ? "inline-block text-[1.12em] text-[#2bd8ff] drop-shadow-[0_0_18px_rgba(43,216,255,0.72)]"
+              : undefined
+          }
+          key={`${glyph.character}-${index}`}
+        >
+          {glyph.character === " " ? "\u00a0" : glyph.character}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function AppShell({
   children,
   connectButton,
@@ -37,8 +63,89 @@ export function AppShell({
   visual,
 }: AppShellProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const lyricFrameRef = useRef<LyricFrame>(EMPTY_LYRIC_FRAME);
   const [isConcertStarted, setIsConcertStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  const [lyricFrame, setLyricFrame] = useState<LyricFrame>(EMPTY_LYRIC_FRAME);
+  const [previousLyric, setPreviousLyric] = useState<{ key: string; text: string } | null>(null);
+
+  const syncLyric = useCallback(() => {
+    const audio = audioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    const nextFrame = getLyricFrame(lyrics, audio.currentTime);
+    const previousFrame = lyricFrameRef.current;
+
+    if (
+      previousFrame.lineIndex >= 0 &&
+      nextFrame.lineIndex >= 0 &&
+      previousFrame.lineIndex !== nextFrame.lineIndex &&
+      previousFrame.fullText
+    ) {
+      setPreviousLyric({
+        key: `${previousFrame.lineIndex}-${previousFrame.fullText}`,
+        text: previousFrame.fullText,
+      });
+    }
+
+    if (previousFrame.lineIndex !== nextFrame.lineIndex || previousFrame.revealedText !== nextFrame.revealedText) {
+      lyricFrameRef.current = nextFrame;
+      setLyricFrame(nextFrame);
+    }
+  }, [lyrics]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadLyrics() {
+      try {
+        const response = await fetch("/bg.lrc");
+
+        if (!response.ok) {
+          return;
+        }
+
+        const parsedLyrics = parseLrc(await response.text());
+
+        if (!isCancelled) {
+          setLyrics(parsedLyrics);
+        }
+      } catch {
+        if (!isCancelled) {
+          setLyrics([]);
+        }
+      }
+    }
+
+    void loadLyrics();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    audio.addEventListener("play", syncLyric);
+    audio.addEventListener("seeked", syncLyric);
+    audio.addEventListener("timeupdate", syncLyric);
+    syncLyric();
+
+    return () => {
+      audio.removeEventListener("play", syncLyric);
+      audio.removeEventListener("seeked", syncLyric);
+      audio.removeEventListener("timeupdate", syncLyric);
+    };
+  }, [syncLyric]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -148,14 +255,29 @@ export function AppShell({
           </div>
         ) : null}
 
-        {/*
-          The lower band is intentionally empty for future lyric content.
-        */}
         <div
-          aria-hidden
-          className="relative z-10 h-20 shrink-0 border-t border-white/10 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))] lg:h-24"
+          className="relative z-10 flex h-20 shrink-0 items-center justify-center border-t border-white/10 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))] px-4 lg:h-24"
           data-testid="lyrics-reserve"
-        />
+        >
+          {isConcertStarted ? (
+            <p
+              className="relative z-10 max-w-5xl -translate-y-3 text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.82)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
+              data-testid="current-lyric"
+            >
+              {lyricFrame.revealedText ? <LyricGlyphLine text={lyricFrame.revealedText} /> : "\u00a0"}
+            </p>
+          ) : null}
+          {isConcertStarted && previousLyric ? (
+            <p
+              className="pointer-events-none absolute z-0 max-w-5xl -translate-y-3 animate-[lyric-slide-left_520ms_ease-out_forwards] text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white/58 drop-shadow-[0_2px_14px_rgba(0,0,0,0.72)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
+              data-testid="previous-lyric"
+              key={previousLyric.key}
+              onAnimationEnd={() => setPreviousLyric(null)}
+            >
+              <LyricGlyphLine text={previousLyric.text} />
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {isMobileMintOpen && isConcertStarted ? (
