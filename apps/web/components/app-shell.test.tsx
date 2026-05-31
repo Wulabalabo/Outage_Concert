@@ -131,7 +131,45 @@ describe("AppShell", () => {
     await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("button", { name: "Start Concert" })).not.toBeInTheDocument();
     expect(screen.getByText("Mint controls")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restart background song" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pause background song" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mute background song" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "true");
+  });
+
+  it("pauses and resumes audio and the visual stage from header controls", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Pause background song" }));
+
+    expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Play background song" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Play background song" }));
+
+    await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Pause background song" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "true");
+  });
+
+  it("restarts audio playback from the beginning", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+
+    const audio = document.querySelector("audio");
+    expect(audio).not.toBeNull();
+    audio!.currentTime = 3.5;
+
+    fireEvent.click(screen.getByRole("button", { name: "Restart background song" }));
+
+    expect(audio).toHaveProperty("currentTime", 0);
+    await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
     expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "true");
   });
 

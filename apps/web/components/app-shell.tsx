@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Droplet, Volume2, VolumeX, X } from "lucide-react";
+import { Droplet, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { buildLyricGlyphs, getLyricFrame, parseLrc, type LyricFrame, type LyricLine } from "@/lib/lyrics";
 
 type AppShellProps = {
@@ -20,19 +20,35 @@ const EMPTY_LYRIC_FRAME: LyricFrame = {
   revealedText: "",
 };
 
-function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMuted: () => void }) {
+function HeaderIconButton({
+  children,
+  label,
+  onClick,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
   return (
     <div className="relative z-[91] shrink-0">
       <button
-        aria-label={isMuted ? "Unmute background song" : "Mute background song"}
-        className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#dce9ff] shadow-[0_14px_36px_rgba(0,0,0,0.32)] backdrop-blur-xl transition hover:bg-white/16 sm:h-14 sm:w-14"
-        onClick={onToggleMuted}
-        title={isMuted ? "Unmute background song" : "Mute background song"}
+        aria-label={label}
+        className="grid h-10 w-10 place-items-center rounded-lg border border-white/15 bg-white/10 text-[#dce9ff] shadow-[0_14px_36px_rgba(0,0,0,0.32)] backdrop-blur-xl transition hover:bg-white/16 sm:h-14 sm:w-14 sm:rounded-xl"
+        onClick={onClick}
+        title={label}
         type="button"
       >
-        {isMuted ? <VolumeX className="h-5 w-5 sm:h-6 sm:w-6" /> : <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />}
+        {children}
       </button>
     </div>
+  );
+}
+
+function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMuted: () => void }) {
+  return (
+    <HeaderIconButton label={isMuted ? "Unmute background song" : "Mute background song"} onClick={onToggleMuted}>
+      {isMuted ? <VolumeX className="h-5 w-5 sm:h-6 sm:w-6" /> : <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />}
+    </HeaderIconButton>
   );
 }
 
@@ -68,6 +84,7 @@ export function AppShell({
   const lyricFrameRef = useRef<LyricFrame>(EMPTY_LYRIC_FRAME);
   const [isConcertStarted, setIsConcertStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isPlaybackActive, setIsPlaybackActive] = useState(false);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [lyricFrame, setLyricFrame] = useState<LyricFrame>(EMPTY_LYRIC_FRAME);
   const [previousLyric, setPreviousLyric] = useState<{ key: string; text: string } | null>(null);
@@ -158,6 +175,7 @@ export function AppShell({
   const startConcert = useCallback(async () => {
     setIsConcertStarted(true);
     setIsMuted(false);
+    setIsPlaybackActive(true);
 
     const audio = audioRef.current;
 
@@ -169,8 +187,53 @@ export function AppShell({
 
     try {
       await audio.play();
+      setIsPlaybackActive(true);
     } catch {
       setIsMuted(true);
+      setIsPlaybackActive(false);
+    }
+  }, []);
+
+  const playBackgroundSong = useCallback(async () => {
+    const audio = audioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    try {
+      await audio.play();
+      setIsPlaybackActive(true);
+    } catch {
+      setIsMuted(true);
+      setIsPlaybackActive(false);
+    }
+  }, []);
+
+  const pauseBackgroundSong = useCallback(() => {
+    audioRef.current?.pause();
+    setIsPlaybackActive(false);
+  }, []);
+
+  const restartBackgroundSong = useCallback(async () => {
+    setPreviousLyric(null);
+    lyricFrameRef.current = EMPTY_LYRIC_FRAME;
+    setLyricFrame(EMPTY_LYRIC_FRAME);
+
+    const audio = audioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    audio.currentTime = 0;
+
+    try {
+      await audio.play();
+      setIsPlaybackActive(true);
+    } catch {
+      setIsMuted(true);
+      setIsPlaybackActive(false);
     }
   }, []);
 
@@ -185,11 +248,9 @@ export function AppShell({
     }
 
     audio.muted = nextMuted;
-
-    if (!nextMuted) {
-      void audio.play();
-    }
   }, [isMuted]);
+
+  const isVisualActive = isConcertStarted && isPlaybackActive;
 
   return (
     <main className="relative isolate h-dvh overflow-hidden bg-black text-white">
@@ -205,7 +266,27 @@ export function AppShell({
             <h1 className="truncate text-xl font-bold tracking-normal sm:text-4xl">Outage Concert</h1>
           </div>
           <div data-testid="header-actions" className="flex shrink-0 items-center gap-6">
-            {isConcertStarted ? <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} /> : null}
+            {isConcertStarted ? (
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                <HeaderIconButton label="Restart background song" onClick={() => void restartBackgroundSong()}>
+                  <RotateCcw className="h-5 w-5 sm:h-6 sm:w-6" />
+                </HeaderIconButton>
+                <HeaderIconButton
+                  label={isPlaybackActive ? "Pause background song" : "Play background song"}
+                  onClick={() => {
+                    if (isPlaybackActive) {
+                      pauseBackgroundSong();
+                      return;
+                    }
+
+                    void playBackgroundSong();
+                  }}
+                >
+                  {isPlaybackActive ? <Pause className="h-5 w-5 sm:h-6 sm:w-6" /> : <Play className="h-5 w-5 sm:h-6 sm:w-6" />}
+                </HeaderIconButton>
+                <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} />
+              </div>
+            ) : null}
             <div data-testid="connect-wallet-wrap" className="connect-wallet-wrap relative z-[91] shrink-0 origin-right scale-[1.08]">
               {connectButton}
             </div>
@@ -214,7 +295,7 @@ export function AppShell({
 
         <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
           <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
-            <section className="absolute inset-0 z-0">{visual(isConcertStarted)}</section>
+            <section className="absolute inset-0 z-0">{visual(isVisualActive)}</section>
             {desktopLeftPanel ? (
               <div className="absolute inset-y-0 left-0 z-10 w-[42%] bg-[linear-gradient(270deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
             ) : null}
@@ -242,7 +323,7 @@ export function AppShell({
 
         <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:hidden">
           <section className="relative z-0 mx-auto h-[min(58dvh,560px)] w-full min-w-0 max-w-[1080px]">
-            {visual(isConcertStarted)}
+            {visual(isVisualActive)}
           </section>
         </div>
 
