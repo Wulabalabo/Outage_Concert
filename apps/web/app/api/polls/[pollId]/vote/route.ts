@@ -1,7 +1,7 @@
 import { verifyPersonalMessageSignature } from "@mysten/sui/verify";
 import { NextResponse } from "next/server";
 import { CHAPTER_2_POLL_ID, getChapterVotePoll, isPollOpen } from "@/lib/polls/config";
-import { parseVoteMessage } from "@/lib/polls/signing";
+import { parseVoteMessage, type VoteMessage } from "@/lib/polls/signing";
 import { getVotesDb } from "@/lib/server/d1";
 import { createServerSuiClient, walletHasOutageSft } from "@/lib/server/holder";
 import { recordVote } from "@/lib/server/vote-store";
@@ -46,11 +46,28 @@ export async function POST(request: Request, context: VoteRouteContext) {
   }
 
   const now = new Date();
-  const voteMessage = parseVoteMessage(body.message, now);
-  const publicKey = await verifyPersonalMessageSignature(
-    new TextEncoder().encode(body.message),
-    body.signature,
-  );
+  let voteMessage: VoteMessage;
+
+  try {
+    voteMessage = parseVoteMessage(body.message, now);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Vote message is invalid." },
+      { status: 400 },
+    );
+  }
+
+  let publicKey: Awaited<ReturnType<typeof verifyPersonalMessageSignature>>;
+
+  try {
+    publicKey = await verifyPersonalMessageSignature(
+      new TextEncoder().encode(body.message),
+      body.signature,
+    );
+  } catch {
+    return NextResponse.json({ error: "Vote signature is invalid." }, { status: 401 });
+  }
+
   const walletAddress = voteMessage.walletAddress;
 
   if (publicKey.toSuiAddress().toLowerCase() !== walletAddress.toLowerCase()) {

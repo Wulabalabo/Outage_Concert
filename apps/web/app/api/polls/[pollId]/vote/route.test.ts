@@ -55,6 +55,19 @@ function createContext(pollId = CHAPTER_2_POLL_ID) {
   };
 }
 
+function createValidVoteMessage(walletAddress = "0xabc") {
+  const now = new Date();
+
+  return createVoteMessage({
+    pollId: CHAPTER_2_POLL_ID,
+    optionId: "emergency_control_room",
+    walletAddress,
+    nonce: "nonce-1",
+    issuedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + 60_000).toISOString(),
+  });
+}
+
 describe("POST /api/polls/[pollId]/vote", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-06-04T00:00:00.000Z") });
@@ -70,15 +83,7 @@ describe("POST /api/polls/[pollId]/vote", () => {
   });
 
   it("records holder votes with weight 100", async () => {
-    const now = new Date();
-    const message = createVoteMessage({
-      pollId: CHAPTER_2_POLL_ID,
-      optionId: "emergency_control_room",
-      walletAddress: "0xabc",
-      nonce: "nonce-1",
-      issuedAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + 60_000).toISOString(),
-    });
+    const message = createValidVoteMessage();
 
     const response = await POST(createRequest({ message, signature: "signature" }), createContext());
     const json = await response.json();
@@ -114,5 +119,76 @@ describe("POST /api/polls/[pollId]/vote", () => {
     });
     expect(response.status).toBe(400);
     expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the vote message is invalid", async () => {
+    const response = await POST(
+      createRequest({ message: "not-json", signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Vote message is not valid JSON.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 when signature verification fails", async () => {
+    mocks.verifyPersonalMessageSignature.mockRejectedValue(new Error("bad signature"));
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Vote signature is invalid.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 when signer wallet does not match vote message", async () => {
+    mocks.verifyPersonalMessageSignature.mockResolvedValue({
+      toSuiAddress: () => "0xdef",
+    });
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage("0xabc"), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Signature wallet does not match vote message.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("records non-holder votes with weight 1", async () => {
+    mocks.walletHasOutageSft.mockResolvedValue(false);
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toMatchObject({
+      ok: true,
+      walletAddress: "0xabc",
+      weight: 1,
+      hasSft: false,
+    });
+    expect(mocks.recordVote).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({
+        walletAddress: "0xabc",
+        weight: 1,
+        hasSft: false,
+      }),
+    );
   });
 });
