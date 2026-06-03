@@ -22,6 +22,10 @@ describe("chapter vote poll config", () => {
   });
 
   it("accepts only known option ids", () => {
+    expect(isPollOptionId("beg_for_liquidity")).toBe(true);
+    expect(isPollOptionId("justin_bieber_concert")).toBe(true);
+    expect(isPollOptionId("airdrop_10000")).toBe(true);
+    expect(isPollOptionId("emergency_control_room")).toBe(true);
     expect(isPollOptionId("burn_become_outage")).toBe(true);
     expect(isPollOptionId("ship_real_roadmap")).toBe(false);
   });
