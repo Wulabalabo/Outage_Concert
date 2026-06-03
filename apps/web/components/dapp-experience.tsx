@@ -6,7 +6,12 @@ import { ConnectButton } from "@mysten/dapp-kit-react/ui";
 import { Providers } from "@/app/providers";
 import { AdminPanel } from "@/components/admin-panel";
 import { AppShell } from "@/components/app-shell";
+import { ChapterMap, type ChapterId } from "@/components/chapter-map";
 import { MintPanel } from "@/components/mint-panel";
+import { VotePanel } from "@/components/vote-panel";
+import { submitSignedVote } from "@/lib/polls/client";
+import { CHAPTER_2_POLL_ID, type PollOptionId } from "@/lib/polls/config";
+import { createVoteMessage } from "@/lib/polls/signing";
 import { dappConfig } from "@/lib/sui/config";
 import {
   findOwnedBurnPermitForSft,
@@ -27,6 +32,7 @@ import {
   burnPermitType,
   outageSftType,
 } from "@/lib/sui/transactions";
+import { getHasVisited, markVisited } from "@/lib/visit-state";
 
 type ExecutedTransaction = {
   $kind?: string;
@@ -101,9 +107,21 @@ function DappSurface() {
   const [isAdminPending, setIsAdminPending] = useState(false);
   const [digest, setDigest] = useState<string>();
   const [error, setError] = useState<string>();
+  const [activeChapter, setActiveChapter] = useState<ChapterId | "map">(() => (getHasVisited() ? "map" : "concert"));
+  const [isVoteSubmitting, setIsVoteSubmitting] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState<PollOptionId | null>(null);
 
   const deployment = useMemo(() => (dappConfig.isConfigured ? dappConfig : null), []);
   const accountAddress = account?.address;
+
+  useEffect(() => {
+    if (getHasVisited()) {
+      setActiveChapter("map");
+      return;
+    }
+
+    markVisited();
+  }, []);
 
   useEffect(() => {
     if (!dappConfig.isConfigured) {
@@ -359,6 +377,58 @@ function DappSurface() {
     },
     [deployment, execute],
   );
+
+  const handleVote = useCallback(
+    async (optionId: PollOptionId) => {
+      if (!accountAddress) {
+        setError("Connect wallet to make noise.");
+        return;
+      }
+
+      setIsVoteSubmitting(true);
+      setError(undefined);
+
+      try {
+        const issuedAt = new Date();
+        const expiresAt = new Date(issuedAt.getTime() + 5 * 60_000);
+        const message = createVoteMessage({
+          pollId: CHAPTER_2_POLL_ID,
+          optionId,
+          walletAddress: accountAddress,
+          nonce: crypto.randomUUID(),
+          issuedAt: issuedAt.toISOString(),
+          expiresAt: expiresAt.toISOString(),
+        });
+        const result = await dAppKit.signPersonalMessage({ message: new TextEncoder().encode(message) });
+        await submitSignedVote({ pollId: CHAPTER_2_POLL_ID, optionId, message, signature: result.signature });
+        setSelectedOptionId(optionId);
+      } catch (voteError) {
+        setError(getErrorMessage(voteError));
+      } finally {
+        setIsVoteSubmitting(false);
+      }
+    },
+    [accountAddress, dAppKit],
+  );
+
+  if (activeChapter === "map") {
+    return <ChapterMap hasSft={Boolean(ownedSft)} onOpenChapter={(chapter) => setActiveChapter(chapter)} />;
+  }
+
+  if (activeChapter === "vote") {
+    return (
+      <main className="min-h-dvh bg-black text-white">
+        <VotePanel
+          accountAddress={accountAddress}
+          hasSft={Boolean(ownedSft)}
+          isSubmitting={isVoteSubmitting}
+          onVote={handleVote}
+          selectedOptionId={selectedOptionId}
+        />
+        {error ? <p className="px-4 pb-4 text-center text-xs text-[#ffb4ab]">{error}</p> : null}
+      </main>
+    );
+  }
 
   return (
     <AppShell

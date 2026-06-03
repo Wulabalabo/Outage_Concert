@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@mysten/dapp-kit-react", () => ({
   useCurrentAccount: () => null,
   useCurrentClient: () => ({ getObject: vi.fn() }),
-  useDAppKit: () => ({ signAndExecuteTransaction: vi.fn() }),
+  useDAppKit: () => ({ signAndExecuteTransaction: vi.fn(), signPersonalMessage: vi.fn() }),
 }));
 
 vi.mock("@mysten/dapp-kit-react/ui", () => ({
@@ -15,6 +15,10 @@ vi.mock("@mysten/dapp-kit-react/ui", () => ({
 vi.mock("@/app/providers", () => ({
   Providers: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 describe("LoopPreview", () => {
   beforeEach(() => {
@@ -62,5 +66,25 @@ describe("LoopPreview", () => {
     expect(video).toHaveAttribute("autoplay");
     expect(video).not.toHaveClass("grayscale");
     expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalled();
+  });
+});
+
+describe("DappExperience", () => {
+  it("shows the concert start screen on first visit", async () => {
+    window.localStorage.clear();
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    expect(screen.getByRole("button", { name: /Start Concert/i })).toBeInTheDocument();
+  });
+
+  it("shows chapter select for returning visitors", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    expect(screen.getByText("Chapter Select")).toBeInTheDocument();
   });
 });
