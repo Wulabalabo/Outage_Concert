@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@mysten/dapp-kit-react", () => ({
@@ -86,5 +86,29 @@ describe("DappExperience", () => {
     render(<DappExperience />);
 
     expect(screen.getByText("Chapter Select")).toBeInTheDocument();
+  });
+
+  it("lets returning visitors open chapter 2, connect, and return to chapter select", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(screen.getByRole("button", { name: /The Vote/i }));
+
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Back to Chapters|Chapter Select/i }));
+
+    expect(screen.getByText("Chapter Select")).toBeInTheDocument();
+  });
+
+  it("shows a chapters control on the first-visit concert screen", async () => {
+    window.localStorage.clear();
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    expect(screen.getByRole("button", { name: /Chapters|Chapter Select/i })).toBeInTheDocument();
   });
 });

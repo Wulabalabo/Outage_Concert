@@ -54,6 +54,9 @@ function isFailedExecution(result: unknown) {
   return executed.$kind === "FailedTransaction" || executed.FailedTransaction?.status?.success === false;
 }
 
+const chapterNavButtonClass =
+  "rounded-md border border-[#adc7ff]/30 bg-black/72 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#e1e2eb] shadow-[0_14px_36px_rgba(0,0,0,0.34)] backdrop-blur-xl transition hover:border-[#14d1ff]/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff]";
+
 export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -418,6 +421,12 @@ function DappSurface() {
   if (activeChapter === "vote") {
     return (
       <main className="min-h-dvh bg-black text-white">
+        <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-4">
+          <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">
+            Back to Chapters
+          </button>
+          <ConnectButton />
+        </header>
         <VotePanel
           accountAddress={accountAddress}
           hasSft={Boolean(ownedSft)}
@@ -431,49 +440,58 @@ function DappSurface() {
   }
 
   return (
-    <AppShell
-      connectButton={<ConnectButton />}
-      desktopLeftPanel={
-        isAdmin ? (
-          <AdminPanel
-            description={config?.description ?? ""}
-            isAdmin={isAdmin}
-            isMintEnabled={config?.mintEnabled ?? false}
-            isPending={isAdminPending}
-            maxMintCount={config?.maxMintCount ?? 0}
-            name={config?.name ?? ""}
-            onAuthorizeBurn={handleAuthorizeBurn}
-            onSaveMetadata={handleSaveMetadata}
-            onSetMaxMintCount={handleSetMaxMintCount}
-            onSetMintEnabled={handleSetMintEnabled}
+    <div className="relative">
+      <button
+        className={`absolute left-4 top-20 z-[95] sm:left-7 ${chapterNavButtonClass}`}
+        onClick={() => setActiveChapter("map")}
+        type="button"
+      >
+        Chapters
+      </button>
+      <AppShell
+        connectButton={<ConnectButton />}
+        desktopLeftPanel={
+          isAdmin ? (
+            <AdminPanel
+              description={config?.description ?? ""}
+              isAdmin={isAdmin}
+              isMintEnabled={config?.mintEnabled ?? false}
+              isPending={isAdminPending}
+              maxMintCount={config?.maxMintCount ?? 0}
+              name={config?.name ?? ""}
+              onAuthorizeBurn={handleAuthorizeBurn}
+              onSaveMetadata={handleSaveMetadata}
+              onSetMaxMintCount={handleSetMaxMintCount}
+              onSetMintEnabled={handleSetMintEnabled}
+            />
+          ) : null
+        }
+        isMobileMintOpen={isMintSheetOpen}
+        onMobileMintClose={() => setIsMintSheetOpen(false)}
+        onMobileMintOpen={() => setIsMintSheetOpen(true)}
+        visual={(isConcertStarted) => <LoopPreview isActive={isConcertStarted} />}
+      >
+        <div className="space-y-4">
+          {isLoading ? (
+            <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#a6e6ff]">
+              Syncing on-chain state
+            </div>
+          ) : null}
+          <MintPanel
+            config={config}
+            deploymentReady={Boolean(deployment)}
+            digest={digest}
+            error={error}
+            isMinting={isMinting}
+            onBurn={handleBurnWithPermit}
+            onMint={handleMint}
+            ownedBurnPermit={ownedBurnPermit}
+            ownedSft={ownedSft}
+            walletConnected={Boolean(account)}
           />
-        ) : null
-      }
-      isMobileMintOpen={isMintSheetOpen}
-      onMobileMintClose={() => setIsMintSheetOpen(false)}
-      onMobileMintOpen={() => setIsMintSheetOpen(true)}
-      visual={(isConcertStarted) => <LoopPreview isActive={isConcertStarted} />}
-    >
-      <div className="space-y-4">
-        {isLoading ? (
-          <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#a6e6ff]">
-            Syncing on-chain state
-          </div>
-        ) : null}
-        <MintPanel
-          config={config}
-          deploymentReady={Boolean(deployment)}
-          digest={digest}
-          error={error}
-          isMinting={isMinting}
-          onBurn={handleBurnWithPermit}
-          onMint={handleMint}
-          ownedBurnPermit={ownedBurnPermit}
-          ownedSft={ownedSft}
-          walletConnected={Boolean(account)}
-        />
-      </div>
-    </AppShell>
+        </div>
+      </AppShell>
+    </div>
   );
 }
 
