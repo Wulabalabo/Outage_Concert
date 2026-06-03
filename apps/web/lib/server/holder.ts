@@ -1,4 +1,4 @@
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiJsonRpcClient, getJsonRpcFullnodeUrl } from "@mysten/sui/jsonRpc";
 import type { SuiNetwork } from "@/lib/sui/config";
 
 export type SuiOwnedObjectClient = {
@@ -10,7 +10,7 @@ export type SuiOwnedObjectClient = {
 };
 
 export function createServerSuiClient(network: SuiNetwork) {
-  return new SuiClient({ url: getFullnodeUrl(network) });
+  return new SuiJsonRpcClient({ url: getJsonRpcFullnodeUrl(network), network });
 }
 
 export async function walletHasOutageSft(
