@@ -7,5 +7,12 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "OUTAGE_VOTES_DB",
+      "database_name": "outage-chronicles-votes",
+      "database_id": "e405fc3d-c51a-4082-a371-bd3f1518a060"
+    }
+  ]
 }
