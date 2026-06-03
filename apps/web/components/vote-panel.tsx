@@ -22,7 +22,9 @@ export function VotePanel({
   const signalLabel = hasSft
     ? "Signal Strength: 100x Holder Amplifier Active"
     : "Signal Strength: 1x Civilian Noise";
-  const buttonLabel = hasSft ? "Cast 100x Holder Signal" : "Cast 1x Signal";
+  const fullButtonLabel = hasSft ? "Cast 100x Holder Signal" : "Cast 1x Signal";
+  const visibleButtonLabel = poll.isOpen ? (hasSft ? "Cast 100x" : "Cast 1x") : "Poll Closed";
+  const statusLabel = poll.isOpen ? (accountAddress ? signalLabel : "Connect Wallet To Make Noise") : "Poll Closed";
 
   return (
     <section aria-labelledby="chapter-vote-title" className="mx-auto w-full max-w-5xl px-4 py-6 text-[#e1e2eb]">
@@ -35,7 +37,7 @@ export function VotePanel({
           <p className="mt-2 text-sm text-[#c1c6d6]">{poll.subtitle}</p>
         </div>
         <div className="rounded-lg border border-[#adc7ff]/25 bg-white/[0.04] px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#adc7ff]">
-          {accountAddress ? signalLabel : "Connect Wallet To Make Noise"}
+          {statusLabel}
         </div>
       </div>
 
@@ -57,13 +59,15 @@ export function VotePanel({
               </p>
             </div>
             <button
+              aria-label={`${poll.isOpen ? fullButtonLabel : "Poll Closed"}: ${option.title}`}
               aria-pressed={selectedOptionId === option.id}
-              className="mt-4 h-11 rounded-lg border border-[#adc7ff]/20 bg-[#1a73e8]/90 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-white disabled:cursor-not-allowed disabled:opacity-55"
+              className="mt-4 min-h-11 rounded-lg border border-[#adc7ff]/20 bg-[#1a73e8]/90 px-3 text-center font-mono text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-white disabled:cursor-not-allowed disabled:opacity-55"
               disabled={!accountAddress || isSubmitting || !poll.isOpen}
               onClick={() => onVote(option.id)}
+              title={`${poll.isOpen ? fullButtonLabel : "Poll Closed"}: ${option.title}`}
               type="button"
             >
-              {buttonLabel}
+              {visibleButtonLabel}
             </button>
           </article>
         ))}

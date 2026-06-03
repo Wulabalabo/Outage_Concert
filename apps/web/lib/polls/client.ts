@@ -4,7 +4,8 @@ export async function fetchPollResults(pollId: string) {
   const response = await fetch(`/api/polls/${pollId}`);
 
   if (!response.ok) {
-    throw new Error("Failed to load poll results.");
+    const errorBody = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(errorBody?.error ?? "Failed to load poll results.");
   }
 
   return response.json();
