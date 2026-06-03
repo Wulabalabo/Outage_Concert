@@ -10,6 +10,7 @@ describe("chapter vote poll config", () => {
   it("defines the Chapter 2 poll with five meme options", () => {
     const poll = getChapterVotePoll(new Date("2026-06-05T12:00:00.000Z"));
 
+    expect(CHAPTER_2_POLL_ID).toBe("chapter-2-next-signal");
     expect(poll.id).toBe(CHAPTER_2_POLL_ID);
     expect(poll.title).toBe("Chapter 2: Next Signal Vote");
     expect(poll.options.map((option) => option.id)).toEqual([
