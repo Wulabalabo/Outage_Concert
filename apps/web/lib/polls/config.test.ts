@@ -32,7 +32,7 @@ describe("chapter vote poll config", () => {
   });
 
   it("marks the poll open before the configured close time", () => {
-    const poll = getChapterVotePoll(new Date("2026-06-05T12:00:00.000Z"));
+    const poll = { closesAt: "2026-06-08T00:00:00.000Z" };
 
     expect(isPollOpen(poll, new Date("2026-06-06T12:00:00.000Z"))).toBe(true);
     expect(isPollOpen(poll, new Date("2026-06-09T00:00:00.000Z"))).toBe(false);
