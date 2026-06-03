@@ -26,7 +26,7 @@ export function ChapterMap({ hasSft, onOpenChapter }: ChapterMapProps) {
 
         <section className="grid flex-1 content-center gap-4 md:grid-cols-3">
           <button
-            className={`min-h-[23rem] rounded-lg border p-5 text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)] ${
+            className={`min-h-[23rem] rounded-lg border p-5 text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)] outline-none transition duration-200 hover:-translate-y-1 hover:border-[#14d1ff]/70 hover:shadow-[0_0_46px_rgba(20,209,255,0.2)] focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] ${
               hasSft
                 ? "border-white/10 bg-white/[0.035] grayscale"
                 : "border-[#237bff]/45 bg-[#0f1726] shadow-[0_0_42px_rgba(35,123,255,0.18)]"
@@ -45,7 +45,7 @@ export function ChapterMap({ hasSft, onOpenChapter }: ChapterMapProps) {
           </button>
 
           <button
-            className="min-h-[23rem] rounded-lg border border-[#14d1ff]/55 bg-[#102235] p-5 text-left shadow-[0_0_48px_rgba(20,209,255,0.2)]"
+            className="min-h-[23rem] rounded-lg border border-[#14d1ff]/55 bg-[#102235] p-5 text-left shadow-[0_0_48px_rgba(20,209,255,0.2)] outline-none transition duration-200 hover:-translate-y-1 hover:border-[#adc7ff] hover:bg-[#122a42] hover:shadow-[0_0_58px_rgba(20,209,255,0.3)] focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]"
             onClick={() => onOpenChapter("vote")}
             type="button"
           >
