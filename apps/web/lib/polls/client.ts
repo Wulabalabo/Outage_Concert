@@ -1,0 +1,35 @@
+import type { PollOptionId } from "./config";
+
+export async function fetchPollResults(pollId: string) {
+  const response = await fetch(`/api/polls/${pollId}`);
+
+  if (!response.ok) {
+    throw new Error("Failed to load poll results.");
+  }
+
+  return response.json();
+}
+
+export async function submitSignedVote(input: {
+  pollId: string;
+  optionId: PollOptionId;
+  message: string;
+  signature: string;
+}) {
+  const response = await fetch(`/api/polls/${input.pollId}/vote`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      optionId: input.optionId,
+      message: input.message,
+      signature: input.signature,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(errorBody?.error ?? "Failed to submit vote.");
+  }
+
+  return response.json();
+}
