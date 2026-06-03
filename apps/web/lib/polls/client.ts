@@ -1,6 +1,12 @@
 import type { PollOptionId } from "./config";
+import type { PollResults } from "./results";
 
-export async function fetchPollResults(pollId: string) {
+export type PollResultsResponse = {
+  poll: unknown;
+  results: PollResults;
+};
+
+export async function fetchPollResults(pollId: string): Promise<PollResultsResponse> {
   const response = await fetch(`/api/polls/${pollId}`);
 
   if (!response.ok) {
@@ -21,7 +27,6 @@ export async function submitSignedVote(input: {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      optionId: input.optionId,
       message: input.message,
       signature: input.signature,
     }),

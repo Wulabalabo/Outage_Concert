@@ -7,6 +7,7 @@ type VoteEventRow = {
   option_id: unknown;
   weight: unknown;
   has_sft: unknown;
+  nonce: unknown;
   signature: unknown;
   signed_message: unknown;
   created_at: unknown;
@@ -26,8 +27,37 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
   const events: VoteEventRow[] = [];
 
   function executeStatement(statement: FakeStatement) {
+    if (statement.query.includes("INSERT INTO vote_events")) {
+      const [pollId, walletAddress, optionId, weight, hasSft, nonce, signature, signedMessage, createdAt] =
+        statement.bound;
+      const duplicate = events.some(
+        (event) =>
+          event.poll_id === pollId &&
+          event.wallet_address === walletAddress &&
+          event.nonce === nonce &&
+          typeof nonce === "string",
+      );
+
+      if (duplicate) {
+        throw new Error("UNIQUE constraint failed: vote_events.poll_id, vote_events.wallet_address, vote_events.nonce");
+      }
+
+      events.push({
+        poll_id: pollId,
+        wallet_address: walletAddress,
+        option_id: optionId,
+        weight,
+        has_sft: hasSft,
+        nonce,
+        signature,
+        signed_message: signedMessage,
+        created_at: createdAt,
+      });
+      return;
+    }
+
     if (statement.query.includes("INSERT INTO votes")) {
-      const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt, updatedAt] =
+      const [pollId, walletAddress, optionId, weight, hasSft, nonce, signature, signedMessage, createdAt, updatedAt] =
         statement.bound;
       const key = `${pollId}:${walletAddress}`;
       const existing = votes.get(key);
@@ -38,6 +68,7 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
         option_id: optionId,
         weight,
         has_sft: hasSft,
+        nonce,
         signature,
         signed_message: signedMessage,
         created_at: existing?.created_at ?? createdAt,
@@ -45,19 +76,6 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
       });
     }
 
-    if (statement.query.includes("INSERT INTO vote_events")) {
-      const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt] = statement.bound;
-      events.push({
-        poll_id: pollId,
-        wallet_address: walletAddress,
-        option_id: optionId,
-        weight,
-        has_sft: hasSft,
-        signature,
-        signed_message: signedMessage,
-        created_at: createdAt,
-      });
-    }
   }
 
   const db = {
@@ -114,20 +132,22 @@ describe("vote-store", () => {
       optionId: "beg_for_liquidity",
       weight: 1,
       hasSft: false,
+      nonce: "nonce-1",
       signature: "sig-1",
       signedMessage: "message-1",
       now: "2026-06-05T12:00:00.000Z",
-    });
+    } as Parameters<typeof recordVote>[1] & { nonce: string });
     await recordVote(db, {
       pollId: "chapter-2-next-signal",
       walletAddress: "0xabc",
       optionId: "burn_become_outage",
       weight: 100,
       hasSft: true,
+      nonce: "nonce-2",
       signature: "sig-2",
       signedMessage: "message-2",
       now: "2026-06-05T12:01:00.000Z",
-    });
+    } as Parameters<typeof recordVote>[1] & { nonce: string });
 
     votes.set("another-poll:0xdef", {
       poll_id: "another-poll",
@@ -135,6 +155,7 @@ describe("vote-store", () => {
       option_id: "airdrop_10000",
       weight: 1,
       has_sft: 0,
+      nonce: "nonce-3",
       signature: "sig-3",
       signed_message: "message-3",
       created_at: "2026-06-05T12:02:00.000Z",
@@ -163,6 +184,40 @@ describe("vote-store", () => {
       option_id: "burn_become_outage",
       weight: 100,
       has_sft: 1,
+    });
+  });
+
+  it("rejects repeated nonces without overwriting the effective vote", async () => {
+    const { db, events, votes } = createFakeD1();
+    const firstVote = {
+      pollId: "chapter-2-next-signal",
+      walletAddress: "0xabc",
+      optionId: "beg_for_liquidity" as const,
+      weight: 1 as const,
+      hasSft: false,
+      nonce: "nonce-1",
+      signature: "sig-1",
+      signedMessage: "message-1",
+      now: "2026-06-05T12:00:00.000Z",
+    };
+
+    await recordVote(db, firstVote as Parameters<typeof recordVote>[1] & { nonce: string });
+
+    await expect(
+      recordVote(db, {
+        ...firstVote,
+        optionId: "burn_become_outage",
+        signature: "sig-replay",
+        signedMessage: "message-replay",
+        now: "2026-06-05T12:01:00.000Z",
+      } as Parameters<typeof recordVote>[1] & { nonce: string }),
+    ).rejects.toThrow("Vote nonce has already been used.");
+
+    expect(events).toHaveLength(1);
+    expect(votes.get("chapter-2-next-signal:0xabc")).toMatchObject({
+      option_id: "beg_for_liquidity",
+      signature: "sig-1",
+      updated_at: "2026-06-05T12:00:00.000Z",
     });
   });
 });

@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@mysten/dapp-kit-react", () => ({
   useCurrentAccount: () => null,
@@ -18,6 +19,26 @@ vi.mock("@/app/providers", () => ({
 
 beforeEach(() => {
   window.localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        poll: {},
+        results: {
+          byOption: {},
+          totalHolderVotes: 0,
+          totalPublicVotes: 0,
+          totalRawVotes: 0,
+          totalWeightedVotes: 0,
+        },
+      }),
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("LoopPreview", () => {
@@ -85,7 +106,18 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    expect(screen.getByText("Chapter Select")).toBeInTheDocument();
+    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
+  });
+
+  it("keeps the first render stable before reading returning visitor state", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    expect(renderToString(<DappExperience />)).toContain("Start Concert");
+
+    render(<DappExperience />);
+
+    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
   });
 
   it("lets returning visitors open chapter 2, connect, and return to chapter select", async () => {
@@ -100,7 +132,7 @@ describe("DappExperience", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Back to Chapters|Chapter Select/i }));
 
-    expect(screen.getByText("Chapter Select")).toBeInTheDocument();
+    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
   });
 
   it("shows a chapters control on the first-visit concert screen", async () => {

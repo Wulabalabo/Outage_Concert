@@ -4,7 +4,7 @@ import { CHAPTER_2_POLL_ID, getChapterVotePoll, isPollOpen } from "@/lib/polls/c
 import { parseVoteMessage, type VoteMessage } from "@/lib/polls/signing";
 import { getVotesDb } from "@/lib/server/d1";
 import { createServerSuiClient, walletHasOutageSft } from "@/lib/server/holder";
-import { recordVote } from "@/lib/server/vote-store";
+import { isDuplicateVoteError, recordVote } from "@/lib/server/vote-store";
 import { dappConfig } from "@/lib/sui/config";
 
 type VoteRouteContext = {
@@ -13,6 +13,7 @@ type VoteRouteContext = {
 
 type VoteRequestBody = {
   message?: unknown;
+  optionId?: unknown;
   signature?: unknown;
 };
 
@@ -57,6 +58,13 @@ export async function POST(request: Request, context: VoteRouteContext) {
     );
   }
 
+  if (typeof body.optionId === "string" && body.optionId !== voteMessage.optionId) {
+    return NextResponse.json(
+      { error: "Request option does not match signed vote message." },
+      { status: 400 },
+    );
+  }
+
   let publicKey: Awaited<ReturnType<typeof verifyPersonalMessageSignature>>;
 
   try {
@@ -81,23 +89,41 @@ export async function POST(request: Request, context: VoteRouteContext) {
     return NextResponse.json({ error: "Dapp deployment is not configured." }, { status: 500 });
   }
 
-  const hasSft = await walletHasOutageSft(
-    createServerSuiClient(dappConfig.network),
-    walletAddress,
-    dappConfig.packageId,
-  );
+  let hasSft: boolean;
+
+  try {
+    hasSft = await walletHasOutageSft(
+      createServerSuiClient(dappConfig.network),
+      walletAddress,
+      dappConfig.packageId,
+    );
+  } catch (error) {
+    console.error("[chapter-vote] Failed to verify holder status", error);
+    return NextResponse.json({ error: "Failed to verify holder status." }, { status: 503 });
+  }
+
   const weight = hasSft ? 100 : 1;
 
-  await recordVote(getVotesDb(), {
-    pollId,
-    walletAddress,
-    optionId: voteMessage.optionId,
-    weight,
-    hasSft,
-    signature: body.signature,
-    signedMessage: body.message,
-    now: now.toISOString(),
-  });
+  try {
+    await recordVote(getVotesDb(), {
+      pollId,
+      walletAddress,
+      optionId: voteMessage.optionId,
+      weight,
+      hasSft,
+      nonce: voteMessage.nonce,
+      signature: body.signature,
+      signedMessage: body.message,
+      now: now.toISOString(),
+    });
+  } catch (error) {
+    if (isDuplicateVoteError(error)) {
+      return NextResponse.json({ error: "Vote nonce has already been used." }, { status: 409 });
+    }
+
+    console.error("[chapter-vote] Failed to record vote", error);
+    return NextResponse.json({ error: "Failed to record vote." }, { status: 500 });
+  }
 
   return NextResponse.json({
     ok: true,

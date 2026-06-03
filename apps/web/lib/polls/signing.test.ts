@@ -40,6 +40,36 @@ describe("vote signing message", () => {
     );
   });
 
+  it("rejects messages issued too far in the future", () => {
+    const message = createVoteMessage({
+      pollId: "chapter-2-next-signal",
+      optionId: "burn_become_outage",
+      walletAddress: "0xabc",
+      nonce: "nonce-1",
+      issuedAt: "2026-06-05T12:10:00.000Z",
+      expiresAt: "2026-06-05T12:15:00.000Z",
+    });
+
+    expect(() => parseVoteMessage(message, new Date("2026-06-05T12:00:00.000Z"))).toThrow(
+      "Vote signature issued in the future.",
+    );
+  });
+
+  it("rejects messages issued outside the replay window", () => {
+    const message = createVoteMessage({
+      pollId: "chapter-2-next-signal",
+      optionId: "burn_become_outage",
+      walletAddress: "0xabc",
+      nonce: "nonce-1",
+      issuedAt: "2026-06-05T12:00:00.000Z",
+      expiresAt: "2026-06-05T12:05:00.000Z",
+    });
+
+    expect(() => parseVoteMessage(message, new Date("2026-06-05T12:06:30.000Z"))).toThrow(
+      "Vote signature is too old.",
+    );
+  });
+
   it("rejects messages with invalid issuedAt timestamps", () => {
     const message = createVoteMessage({
       pollId: "chapter-2-next-signal",

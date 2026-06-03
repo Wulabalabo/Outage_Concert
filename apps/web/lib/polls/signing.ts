@@ -1,6 +1,7 @@
 import { CHAPTER_2_POLL_ID, isPollOptionId, type PollOptionId } from "./config";
 
 export const MAX_VOTE_MESSAGE_AGE_MS = 5 * 60_000;
+export const VOTE_MESSAGE_CLOCK_SKEW_MS = 60_000;
 
 export type VoteMessageInput = {
   pollId: string;
@@ -62,20 +63,31 @@ export function parseVoteMessage(message: string, now = new Date()): VoteMessage
 
   const issuedAt = new Date(value.issuedAt);
   const expiresAt = new Date(value.expiresAt);
+  const nowMs = now.getTime();
+  const issuedAtMs = issuedAt.getTime();
+  const expiresAtMs = expiresAt.getTime();
 
   if (
-    !Number.isFinite(issuedAt.getTime()) ||
-    !Number.isFinite(expiresAt.getTime()) ||
-    expiresAt.getTime() <= issuedAt.getTime()
+    !Number.isFinite(issuedAtMs) ||
+    !Number.isFinite(expiresAtMs) ||
+    expiresAtMs <= issuedAtMs
   ) {
     throw new Error("Vote message timestamps are invalid.");
   }
 
-  if (expiresAt.getTime() - issuedAt.getTime() > MAX_VOTE_MESSAGE_AGE_MS) {
+  if (issuedAtMs - nowMs > VOTE_MESSAGE_CLOCK_SKEW_MS) {
+    throw new Error("Vote signature issued in the future.");
+  }
+
+  if (nowMs - issuedAtMs > MAX_VOTE_MESSAGE_AGE_MS + VOTE_MESSAGE_CLOCK_SKEW_MS) {
+    throw new Error("Vote signature is too old.");
+  }
+
+  if (expiresAtMs - issuedAtMs > MAX_VOTE_MESSAGE_AGE_MS) {
     throw new Error("Vote signature lifetime is too long.");
   }
 
-  if (now.getTime() > expiresAt.getTime()) {
+  if (nowMs > expiresAtMs) {
     throw new Error("Vote signature expired.");
   }
 

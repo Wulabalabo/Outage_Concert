@@ -32,7 +32,7 @@ NEXT_PUBLIC_PACKAGE_ID=0x...
 NEXT_PUBLIC_MINT_CONFIG_ID=0x...
 NEXT_PUBLIC_ADMIN_CAP_ID=0x...
 NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH=nft.png
-NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT=2026-01-01T00:00:00Z
+NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT=2026-06-30T00:00:00Z
 ```
 
 Run locally:
@@ -67,7 +67,7 @@ OpenNext can require WSL or a Linux CI runner on Windows because its bundler cre
 
 `NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH` is optional and defaults to `nft.png`. The frontend passes this internal path to the contract, which expands it under `https://sui-outage-images.mindfrog.xyz/`.
 
-`NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT` is the Chapter 2 poll close time in UTC and must be set before building the frontend.
+`NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT` is the Chapter 2 poll close time in UTC and must be set to the real future deadline before building the frontend.
 
 Public `NEXT_PUBLIC_*` values are bundled at build time, so set them before running the Cloudflare or static Pages build.
 
@@ -106,3 +106,5 @@ Apply the same schema to the remote D1 database before deploying the Worker:
 ```bash
 bunx wrangler d1 execute OUTAGE_VOTES_DB --remote --file db/chapter_vote.sql
 ```
+
+If a database was initialized with an older vote schema before `nonce` was added, migrate or recreate it before deployment so `votes.nonce`, `vote_events.nonce`, and the `idx_vote_events_nonce` unique index exist.

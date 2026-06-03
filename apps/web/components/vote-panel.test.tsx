@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { fetchPollResults } from "@/lib/polls/client";
+import type { PollResults } from "@/lib/polls/results";
 import { VotePanel } from "./vote-panel";
 
 const { mockPoll } = vi.hoisted(() => ({
@@ -90,6 +91,49 @@ describe("VotePanel", () => {
     expect(screen.getAllByText("Poll Closed").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Poll Closed:/i })).toHaveLength(mockPoll.options.length);
     expect(screen.getAllByRole("button", { name: /Poll Closed:/i })[0]).toHaveTextContent("Poll Closed");
+  });
+
+  it("shows weighted and raw vote results for each option", () => {
+    const ResultVotePanel = VotePanel as React.ComponentType<
+      React.ComponentProps<typeof VotePanel> & { isLoadingResults: boolean; results: PollResults }
+    >;
+
+    render(
+      <ResultVotePanel
+        accountAddress="0xholder"
+        hasSft
+        isLoadingResults={false}
+        isSubmitting={false}
+        onVote={vi.fn()}
+        results={{
+          byOption: {
+            beg_for_liquidity: {
+              rawVoteCount: 2,
+              weightedVoteCount: 101,
+              holderVoteCount: 1,
+              publicVoteCount: 1,
+            },
+            justin_bieber_concert: {
+              rawVoteCount: 1,
+              weightedVoteCount: 1,
+              holderVoteCount: 0,
+              publicVoteCount: 1,
+            },
+          },
+          totalHolderVotes: 1,
+          totalPublicVotes: 2,
+          totalRawVotes: 3,
+          totalWeightedVotes: 102,
+        }}
+        selectedOptionId={null}
+      />,
+    );
+
+    expect(screen.getByText("Weighted Signal")).toBeInTheDocument();
+    expect(screen.getByText("102")).toBeInTheDocument();
+    expect(screen.getByText("3 wallets")).toBeInTheDocument();
+    expect(screen.getByText("101 weighted / 2 raw")).toBeInTheDocument();
+    expect(screen.getByText("1 holder / 1 public")).toBeInTheDocument();
   });
 });
 

@@ -34,6 +34,8 @@ vi.mock("@/lib/server/d1", () => ({
 }));
 
 vi.mock("@/lib/server/vote-store", () => ({
+  isDuplicateVoteError: (error: unknown) =>
+    error instanceof Error && error.name === "DuplicateVoteError",
   recordVote: mocks.recordVote,
 }));
 
@@ -68,6 +70,17 @@ function createValidVoteMessage(walletAddress = "0xabc") {
   });
 }
 
+function createFutureIssuedVoteMessage(walletAddress = "0xabc") {
+  return createVoteMessage({
+    pollId: CHAPTER_2_POLL_ID,
+    optionId: "emergency_control_room",
+    walletAddress,
+    nonce: "nonce-future",
+    issuedAt: "2026-06-04T00:10:00.000Z",
+    expiresAt: "2026-06-04T00:15:00.000Z",
+  });
+}
+
 describe("POST /api/polls/[pollId]/vote", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-06-04T00:00:00.000Z") });
@@ -80,6 +93,7 @@ describe("POST /api/polls/[pollId]/vote", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("records holder votes with weight 100", async () => {
@@ -105,6 +119,7 @@ describe("POST /api/polls/[pollId]/vote", () => {
         optionId: "emergency_control_room",
         weight: 100,
         hasSft: true,
+        nonce: "nonce-1",
         signature: "signature",
         signedMessage: message,
       }),
@@ -130,6 +145,36 @@ describe("POST /api/polls/[pollId]/vote", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "Vote message is not valid JSON.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the signed message was issued in the future", async () => {
+    const response = await POST(
+      createRequest({ message: createFutureIssuedVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Vote signature issued in the future.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the request option does not match the signed option", async () => {
+    const response = await POST(
+      createRequest({
+        optionId: "beg_for_liquidity",
+        message: createValidVoteMessage(),
+        signature: "signature",
+      }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Request option does not match signed vote message.",
     });
     expect(mocks.recordVote).not.toHaveBeenCalled();
   });
@@ -190,5 +235,78 @@ describe("POST /api/polls/[pollId]/vote", () => {
         hasSft: false,
       }),
     );
+  });
+
+  it("returns 503 when holder verification fails", async () => {
+    mocks.walletHasOutageSft.mockRejectedValueOnce(new Error("Sui RPC offline"));
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: "Failed to verify holder status.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when a signed nonce was already used", async () => {
+    mocks.recordVote.mockRejectedValueOnce(
+      Object.assign(new Error("Vote nonce has already been used."), { name: "DuplicateVoteError" }),
+    );
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: "Vote nonce has already been used.",
+    });
+  });
+
+  it("returns 500 when D1 write fails", async () => {
+    mocks.recordVote.mockRejectedValueOnce(new Error("D1 write failed"));
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      error: "Failed to record vote.",
+    });
+  });
+
+  it("returns 404 for unknown polls", async () => {
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext("unknown-poll"),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Poll not found.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when the poll is closed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT", "2026-06-03T00:00:00.000Z");
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: "Poll is closed.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
   });
 });

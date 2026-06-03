@@ -9,8 +9,9 @@ import { AppShell } from "@/components/app-shell";
 import { ChapterMap, type ChapterId } from "@/components/chapter-map";
 import { MintPanel } from "@/components/mint-panel";
 import { VotePanel } from "@/components/vote-panel";
-import { submitSignedVote } from "@/lib/polls/client";
+import { fetchPollResults, submitSignedVote } from "@/lib/polls/client";
 import { CHAPTER_2_POLL_ID, type PollOptionId } from "@/lib/polls/config";
+import type { PollResults } from "@/lib/polls/results";
 import { createVoteMessage } from "@/lib/polls/signing";
 import { dappConfig } from "@/lib/sui/config";
 import {
@@ -110,7 +111,10 @@ function DappSurface() {
   const [isAdminPending, setIsAdminPending] = useState(false);
   const [digest, setDigest] = useState<string>();
   const [error, setError] = useState<string>();
-  const [activeChapter, setActiveChapter] = useState<ChapterId | "map">(() => (getHasVisited() ? "map" : "concert"));
+  const [activeChapter, setActiveChapter] = useState<ChapterId | "map">("concert");
+  const [pollResults, setPollResults] = useState<PollResults | null>(null);
+  const [isPollResultsLoading, setIsPollResultsLoading] = useState(false);
+  const [pollResultsError, setPollResultsError] = useState<string>();
   const [isVoteSubmitting, setIsVoteSubmitting] = useState(false);
   const [selectedOptionId, setSelectedOptionId] = useState<PollOptionId | null>(null);
 
@@ -125,6 +129,26 @@ function DappSurface() {
 
     markVisited();
   }, []);
+
+  const loadPollResults = useCallback(async () => {
+    setIsPollResultsLoading(true);
+    setPollResultsError(undefined);
+
+    try {
+      const response = await fetchPollResults(CHAPTER_2_POLL_ID);
+      setPollResults(response.results);
+    } catch (resultsError) {
+      setPollResultsError(getErrorMessage(resultsError));
+    } finally {
+      setIsPollResultsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeChapter === "vote") {
+      void loadPollResults();
+    }
+  }, [activeChapter, loadPollResults]);
 
   useEffect(() => {
     if (!dappConfig.isConfigured) {
@@ -405,13 +429,14 @@ function DappSurface() {
         const result = await dAppKit.signPersonalMessage({ message: new TextEncoder().encode(message) });
         await submitSignedVote({ pollId: CHAPTER_2_POLL_ID, optionId, message, signature: result.signature });
         setSelectedOptionId(optionId);
+        await loadPollResults();
       } catch (voteError) {
         setError(getErrorMessage(voteError));
       } finally {
         setIsVoteSubmitting(false);
       }
     },
-    [accountAddress, dAppKit],
+    [accountAddress, dAppKit, loadPollResults],
   );
 
   if (activeChapter === "map") {
@@ -430,11 +455,16 @@ function DappSurface() {
         <VotePanel
           accountAddress={accountAddress}
           hasSft={Boolean(ownedSft)}
+          isLoadingResults={isPollResultsLoading}
           isSubmitting={isVoteSubmitting}
           onVote={handleVote}
+          results={pollResults}
           selectedOptionId={selectedOptionId}
         />
         {error ? <p className="px-4 pb-4 text-center text-xs text-[#ffb4ab]">{error}</p> : null}
+        {pollResultsError ? (
+          <p className="px-4 pb-4 text-center text-xs text-[#ffb4ab]">{pollResultsError}</p>
+        ) : null}
       </main>
     );
   }
