@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { listEffectiveVotes, recordVote, type D1DatabaseLike } from "./vote-store";
 
-function createFakeD1(): D1DatabaseLike {
-  const votes = new Map<string, Record<string, unknown>>();
-  const events: Record<string, unknown>[] = [];
+type VoteEventRow = {
+  poll_id: unknown;
+  wallet_address: unknown;
+  option_id: unknown;
+  weight: unknown;
+  has_sft: unknown;
+  signature: unknown;
+  signed_message: unknown;
+  created_at: unknown;
+};
 
-  return {
+function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[] } {
+  const votes = new Map<string, Record<string, unknown>>();
+  const events: VoteEventRow[] = [];
+
+  const db: D1DatabaseLike = {
     prepare(query: string) {
       const bound: unknown[] = [];
 
@@ -57,11 +68,13 @@ function createFakeD1(): D1DatabaseLike {
       };
     },
   };
+
+  return { db, events };
 }
 
 describe("vote-store", () => {
   it("keeps only the latest effective vote per wallet while preserving events", async () => {
-    const db = createFakeD1();
+    const { db, events } = createFakeD1();
 
     await recordVote(db, {
       pollId: "chapter-2-next-signal",
@@ -92,5 +105,16 @@ describe("vote-store", () => {
         hasSft: true,
       },
     ]);
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      option_id: "beg_for_liquidity",
+      weight: 1,
+      has_sft: 0,
+    });
+    expect(events[1]).toMatchObject({
+      option_id: "burn_become_outage",
+      weight: 100,
+      has_sft: 1,
+    });
   });
 });
