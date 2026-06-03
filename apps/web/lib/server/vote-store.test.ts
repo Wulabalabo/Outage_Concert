@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listEffectiveVotes, recordVote, type D1DatabaseLike } from "./vote-store";
+import { listEffectiveVotes, recordVote, type D1DatabaseLike, type D1StatementLike } from "./vote-store";
 
 type VoteEventRow = {
   poll_id: unknown;
@@ -12,69 +12,101 @@ type VoteEventRow = {
   created_at: unknown;
 };
 
-function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[] } {
-  const votes = new Map<string, Record<string, unknown>>();
+type VoteRow = VoteEventRow & {
+  updated_at: unknown;
+};
+
+type FakeStatement = D1StatementLike & {
+  bound: unknown[];
+  query: string;
+};
+
+function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Map<string, VoteRow> } {
+  const votes = new Map<string, VoteRow>();
   const events: VoteEventRow[] = [];
 
-  const db: D1DatabaseLike = {
+  function executeStatement(statement: FakeStatement) {
+    if (statement.query.includes("INSERT INTO votes")) {
+      const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt, updatedAt] =
+        statement.bound;
+      const key = `${pollId}:${walletAddress}`;
+      const existing = votes.get(key);
+
+      votes.set(key, {
+        poll_id: pollId,
+        wallet_address: walletAddress,
+        option_id: optionId,
+        weight,
+        has_sft: hasSft,
+        signature,
+        signed_message: signedMessage,
+        created_at: existing?.created_at ?? createdAt,
+        updated_at: updatedAt,
+      });
+    }
+
+    if (statement.query.includes("INSERT INTO vote_events")) {
+      const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt] = statement.bound;
+      events.push({
+        poll_id: pollId,
+        wallet_address: walletAddress,
+        option_id: optionId,
+        weight,
+        has_sft: hasSft,
+        signature,
+        signed_message: signedMessage,
+        created_at: createdAt,
+      });
+    }
+  }
+
+  const db = {
     prepare(query: string) {
       const bound: unknown[] = [];
 
-      return {
+      const statement: FakeStatement = {
+        query,
+        bound,
         bind(...values: unknown[]) {
           bound.push(...values);
           return this;
         },
         async all<T = Record<string, unknown>>() {
           if (query.includes("FROM votes")) {
-            return { results: Array.from(votes.values()) as T[] };
+            const [pollId] = bound;
+            const results = Array.from(votes.values()).filter((vote) => vote.poll_id === pollId);
+
+            return { results: results as T[] };
           }
 
           return { results: events as T[] };
         },
         async run() {
-          if (query.includes("INSERT INTO votes")) {
-            const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt, updatedAt] =
-              bound;
-            votes.set(`${pollId}:${walletAddress}`, {
-              poll_id: pollId,
-              wallet_address: walletAddress,
-              option_id: optionId,
-              weight,
-              has_sft: hasSft,
-              signature,
-              signed_message: signedMessage,
-              created_at: createdAt,
-              updated_at: updatedAt,
-            });
-          }
-
-          if (query.includes("INSERT INTO vote_events")) {
-            const [pollId, walletAddress, optionId, weight, hasSft, signature, signedMessage, createdAt] = bound;
-            events.push({
-              poll_id: pollId,
-              wallet_address: walletAddress,
-              option_id: optionId,
-              weight,
-              has_sft: hasSft,
-              signature,
-              signed_message: signedMessage,
-              created_at: createdAt,
-            });
+          if (query.includes("INSERT INTO votes") || query.includes("INSERT INTO vote_events")) {
+            throw new Error("recordVote must submit vote writes through db.batch().");
           }
 
           return { success: true };
         },
       };
+
+      return statement;
+    },
+    async batch<T = unknown>(statements: D1StatementLike[]) {
+      for (const statement of statements) {
+        executeStatement(statement as FakeStatement);
+      }
+
+      return statements.map(() => ({ success: true })) as T[];
     },
   };
 
-  return { db, events };
+  return { db, events, votes };
 }
 
 describe("vote-store", () => {
   it("keeps only the latest effective vote per wallet while preserving events", async () => {
-    const { db, events } = createFakeD1();
+    const { db, events, votes } = createFakeD1();
 
     await recordVote(db, {
       pollId: "chapter-2-next-signal",
@@ -97,6 +129,18 @@ describe("vote-store", () => {
       now: "2026-06-05T12:01:00.000Z",
     });
 
+    votes.set("another-poll:0xdef", {
+      poll_id: "another-poll",
+      wallet_address: "0xdef",
+      option_id: "airdrop_10000",
+      weight: 1,
+      has_sft: 0,
+      signature: "sig-3",
+      signed_message: "message-3",
+      created_at: "2026-06-05T12:02:00.000Z",
+      updated_at: "2026-06-05T12:02:00.000Z",
+    });
+
     await expect(listEffectiveVotes(db, "chapter-2-next-signal")).resolves.toEqual([
       {
         optionId: "burn_become_outage",
@@ -105,6 +149,10 @@ describe("vote-store", () => {
         hasSft: true,
       },
     ]);
+    expect(votes.get("chapter-2-next-signal:0xabc")).toMatchObject({
+      created_at: "2026-06-05T12:00:00.000Z",
+      updated_at: "2026-06-05T12:01:00.000Z",
+    });
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({
       option_id: "beg_for_liquidity",

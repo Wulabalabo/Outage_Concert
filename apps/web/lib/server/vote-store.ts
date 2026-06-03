@@ -8,6 +8,7 @@ export type D1StatementLike = {
 };
 
 export type D1DatabaseLike = {
+  batch<T = unknown>(statements: D1StatementLike[]): Promise<T[]>;
   prepare(query: string): D1StatementLike;
 };
 
@@ -30,7 +31,7 @@ type VoteRow = {
 };
 
 export async function recordVote(db: D1DatabaseLike, input: RecordVoteInput) {
-  await db
+  const upsertVote = db
     .prepare(
       `INSERT INTO votes (
         poll_id, wallet_address, option_id, weight, has_sft, signature, signed_message, created_at, updated_at
@@ -53,10 +54,9 @@ export async function recordVote(db: D1DatabaseLike, input: RecordVoteInput) {
       input.signedMessage,
       input.now,
       input.now,
-    )
-    .run();
+    );
 
-  await db
+  const insertEvent = db
     .prepare(
       `INSERT INTO vote_events (
         poll_id, wallet_address, option_id, weight, has_sft, signature, signed_message, created_at
@@ -71,8 +71,9 @@ export async function recordVote(db: D1DatabaseLike, input: RecordVoteInput) {
       input.signature,
       input.signedMessage,
       input.now,
-    )
-    .run();
+    );
+
+  await db.batch([upsertVote, insertEvent]);
 }
 
 export async function listEffectiveVotes(db: D1DatabaseLike, pollId: string): Promise<EffectiveVote[]> {
