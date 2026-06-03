@@ -2,6 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getHasVisited, markVisited } from "./visit-state";
 
 describe("visit-state", () => {
+  function createThrowingStorage(overrides: Partial<Storage>): Storage {
+    return {
+      length: 0,
+      clear: vi.fn(),
+      getItem: vi.fn(),
+      key: vi.fn(),
+      removeItem: vi.fn(),
+      setItem: vi.fn(),
+      ...overrides,
+    };
+  }
+
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -32,5 +44,25 @@ describe("visit-state", () => {
 
     expect(getHasVisited()).toBe(false);
     expect(() => markVisited()).not.toThrow();
+  });
+
+  it("returns false when storage reads throw", () => {
+    const throwingStorage = createThrowingStorage({
+      getItem: () => {
+        throw new Error("storage unavailable");
+      },
+    });
+
+    expect(getHasVisited(throwingStorage)).toBe(false);
+  });
+
+  it("does not throw when storage writes throw", () => {
+    const throwingStorage = createThrowingStorage({
+      setItem: () => {
+        throw new Error("storage unavailable");
+      },
+    });
+
+    expect(() => markVisited(throwingStorage)).not.toThrow();
   });
 });

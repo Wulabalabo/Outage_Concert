@@ -9,13 +9,25 @@ function getVisitStorage(storage?: Storage) {
     return null;
   }
 
-  return window.localStorage;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function getHasVisited(storage?: Storage) {
-  return getVisitStorage(storage)?.getItem(VISIT_KEY) === "1";
+  try {
+    return getVisitStorage(storage)?.getItem(VISIT_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function markVisited(storage?: Storage) {
-  getVisitStorage(storage)?.setItem(VISIT_KEY, "1");
+  try {
+    getVisitStorage(storage)?.setItem(VISIT_KEY, "1");
+  } catch {
+    // Browser storage may be disabled or unavailable.
+  }
 }
