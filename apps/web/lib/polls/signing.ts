@@ -1,5 +1,7 @@
 import { CHAPTER_2_POLL_ID, isPollOptionId, type PollOptionId } from "./config";
 
+export const MAX_VOTE_MESSAGE_AGE_MS = 5 * 60_000;
+
 export type VoteMessageInput = {
   pollId: string;
   optionId: PollOptionId;
@@ -58,9 +60,22 @@ export function parseVoteMessage(message: string, now = new Date()): VoteMessage
     throw new Error("Vote message fields are invalid.");
   }
 
+  const issuedAt = new Date(value.issuedAt);
   const expiresAt = new Date(value.expiresAt);
 
-  if (!Number.isFinite(expiresAt.getTime()) || now.getTime() > expiresAt.getTime()) {
+  if (
+    !Number.isFinite(issuedAt.getTime()) ||
+    !Number.isFinite(expiresAt.getTime()) ||
+    expiresAt.getTime() <= issuedAt.getTime()
+  ) {
+    throw new Error("Vote message timestamps are invalid.");
+  }
+
+  if (expiresAt.getTime() - issuedAt.getTime() > MAX_VOTE_MESSAGE_AGE_MS) {
+    throw new Error("Vote signature lifetime is too long.");
+  }
+
+  if (now.getTime() > expiresAt.getTime()) {
     throw new Error("Vote signature expired.");
   }
 
