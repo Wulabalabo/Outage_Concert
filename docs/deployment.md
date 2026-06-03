@@ -41,27 +41,17 @@ Run locally:
 bun --cwd apps/web dev
 ```
 
-Build a static export for Cloudflare Pages:
+Build the Next.js app:
 
 ```bash
 bun --cwd apps/web build
 ```
 
-Use `apps/web/out` as the Cloudflare Pages output directory. This static Pages deployment can serve the static UI, but it cannot serve Chapter 2 vote API routes or access D1 storage. For a live voting deployment, use the OpenNext Worker deployment below.
+Chapter 2 voting adds API routes backed by Cloudflare D1, so the live deployment must use the OpenNext Worker path below. A static Cloudflare Pages export cannot serve the vote API routes or access D1 storage.
 
-In the Cloudflare dashboard, set:
+If you need a legacy Chapter 1-only static preview, temporarily use a static-export-only build before deploying to Pages. Do not use that path for Chapter 2 voting.
 
-- Root directory: `apps/web`
-- Build command: `bun install && bun run build`
-- Output directory: `out`
-
-If deploying from the CLI, run this after `bun --cwd apps/web build`:
-
-```bash
-bunx wrangler pages deploy apps/web/out --project-name outage-chronicles
-```
-
-Cloudflare Workers build with OpenNext:
+For Worker deployment, build with OpenNext:
 
 ```bash
 bun --cwd apps/web cf:build
@@ -73,7 +63,7 @@ Deploy the OpenNext Worker:
 bun --cwd apps/web cf:deploy
 ```
 
-OpenNext can require WSL on Windows because its bundler creates symlinks. Because Chapter 2 includes API routes backed by Cloudflare D1, OpenNext Worker deployment is required for voting. Static Pages remains useful for previewing static UI only.
+OpenNext can require WSL or a Linux CI runner on Windows because its bundler creates symlinks while copying traced server files. A native Windows build can fail with `EPERM: operation not permitted, symlink ...` even after the Next.js build succeeds. Because Chapter 2 includes API routes backed by Cloudflare D1, OpenNext Worker deployment is required for voting. Static Pages remains useful for Chapter 1-only static previews.
 
 `NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH` is optional and defaults to `nft.png`. The frontend passes this internal path to the contract, which expands it under `https://sui-outage-images.mindfrog.xyz/`.
 
