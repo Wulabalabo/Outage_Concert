@@ -1,14 +1,15 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
-function renderShell() {
+function renderShell(menuActions?: React.ReactNode) {
   return render(
     <AppShell
       connectButton={<button type="button">Connect</button>}
       desktopLeftPanel={<div>Admin controls</div>}
       isMobileMintOpen={false}
+      menuActions={menuActions}
       onMobileMintClose={vi.fn()}
       onMobileMintOpen={vi.fn()}
       visual={(isConcertStarted) => (
@@ -51,6 +52,20 @@ describe("AppShell", () => {
     expect(screen.getByText("Outage Concert")).toBeInTheDocument();
     expect(screen.getByTestId("brand-logo")).toHaveClass("h-11", "w-11", "sm:h-14", "sm:w-14");
     expect(screen.getByTestId("connect-wallet-wrap")).toHaveClass("scale-[1.08]");
+  });
+
+  it("renders page navigation actions inside the header menu", () => {
+    renderShell(<button type="button">Chapters</button>);
+
+    expect(within(screen.getByTestId("header-menu")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
+  });
+
+  it("uses a three-part header with chapter navigation on the left and wallet on the right", () => {
+    renderShell(<button type="button">Chapters</button>);
+
+    expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
+    expect(screen.getByTestId("header-title")).toHaveTextContent("Outage Concert");
+    expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
   it("reserves lower page space for future lyrics", () => {

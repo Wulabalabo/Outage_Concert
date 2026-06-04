@@ -9,6 +9,7 @@ type AppShellProps = {
   connectButton: React.ReactNode;
   desktopLeftPanel?: React.ReactNode;
   isMobileMintOpen: boolean;
+  menuActions?: React.ReactNode;
   onMobileMintClose: () => void;
   onMobileMintOpen: () => void;
   visual: (isConcertStarted: boolean) => React.ReactNode;
@@ -76,6 +77,7 @@ export function AppShell({
   connectButton,
   desktopLeftPanel,
   isMobileMintOpen,
+  menuActions,
   onMobileMintClose,
   onMobileMintOpen,
   visual,
@@ -258,14 +260,21 @@ export function AppShell({
       <audio ref={audioRef} loop preload="auto" src="/bg.mp3" />
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 pt-4 sm:px-7 lg:px-9">
-        <header className="relative z-[90] flex shrink-0 items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-4">
+        <header className="relative z-[90] grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 justify-self-start" data-testid="header-left">
+            {menuActions ? (
+              <nav aria-label="Outage Concert menu" className="flex min-w-0 items-center gap-2" data-testid="header-menu">
+                {menuActions}
+              </nav>
+            ) : null}
+          </div>
+          <div className="flex min-w-0 items-center justify-center gap-3 sm:gap-4" data-testid="header-title">
             <span data-testid="brand-logo" className="grid h-11 w-11 shrink-0 place-items-center text-[#237bff] sm:h-14 sm:w-14">
               <Droplet className="h-10 w-10 stroke-[2.2] sm:h-12 sm:w-12" />
             </span>
-            <h1 className="truncate text-xl font-bold tracking-normal sm:text-4xl">Outage Concert</h1>
+            <h1 className="truncate text-lg font-bold tracking-normal sm:text-4xl">Outage Concert</h1>
           </div>
-          <div data-testid="header-actions" className="flex shrink-0 items-center gap-6">
+          <div data-testid="header-actions" className="flex min-w-0 shrink-0 items-center justify-self-end gap-6">
             {isConcertStarted ? (
               <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                 <HeaderIconButton label="Restart background song" onClick={() => void restartBackgroundSong()}>

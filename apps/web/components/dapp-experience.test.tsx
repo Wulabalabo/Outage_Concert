@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -135,12 +135,27 @@ describe("DappExperience", () => {
     expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
   });
 
-  it("shows a chapters control on the first-visit concert screen", async () => {
+  it("uses the same left-title-right header layout on chapter 2", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(screen.getByRole("button", { name: /The Vote/i }));
+
+    const header = screen.getByTestId("chapter-page-header");
+
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Back to Chapters" })).toBeInTheDocument();
+    expect(within(header).getByTestId("chapter-page-title")).toHaveTextContent("Chapter 2: The Vote");
+    expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+  });
+
+  it("shows the chapters control in the concert menu on the first-visit screen", async () => {
     window.localStorage.clear();
     const { default: DappExperience } = await import("./dapp-experience");
 
     render(<DappExperience />);
 
-    expect(screen.getByRole("button", { name: /Chapters|Chapter Select/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId("header-menu")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
   });
 });
