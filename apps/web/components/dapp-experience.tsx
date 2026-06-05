@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount, useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { ConnectButton } from "@mysten/dapp-kit-react/ui";
-import { appMenuButtonClass } from "@/components/app-menu-bar";
 import { Providers } from "@/app/providers";
 import { AdminPanel } from "@/components/admin-panel";
 import { AppShell } from "@/components/app-shell";
@@ -56,6 +55,9 @@ function isFailedExecution(result: unknown) {
   const executed = result as ExecutedTransaction;
   return executed.$kind === "FailedTransaction" || executed.FailedTransaction?.status?.success === false;
 }
+
+const chapterNavButtonClass =
+  "rounded-md border border-[#adc7ff]/30 bg-black/72 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#e1e2eb] shadow-[0_14px_36px_rgba(0,0,0,0.34)] backdrop-blur-xl transition hover:border-[#14d1ff]/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff]";
 
 export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -447,7 +449,7 @@ function DappSurface() {
       <main className="min-h-dvh bg-black text-white">
         <ChapterPageHeader
           leftSlot={
-            <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
+            <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">
               Back to Console
             </button>
           }
@@ -489,7 +491,7 @@ function DappSurface() {
       }
       isMobileMintOpen={isMintSheetOpen}
       menuActions={
-        <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
+        <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">
           Chapters
         </button>
       }

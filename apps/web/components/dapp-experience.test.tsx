@@ -17,6 +17,24 @@ vi.mock("@/app/providers", () => ({
   Providers: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/components/chapter-page-header", () => ({
+  ChapterPageHeader: ({
+    leftSlot,
+    rightSlot,
+    title,
+  }: {
+    leftSlot?: React.ReactNode;
+    rightSlot?: React.ReactNode;
+    title: string;
+  }) => (
+    <header data-testid="chapter-page-header">
+      <div data-testid="chapter-header-left">{leftSlot}</div>
+      <div data-testid="chapter-page-title">{title}</div>
+      <div data-testid="chapter-header-right">{rightSlot}</div>
+    </header>
+  ),
+}));
+
 beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
@@ -143,11 +161,11 @@ describe("DappExperience", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
 
-    const header = screen.getByTestId("app-menu-bar");
-
-    expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Back to Console" })).toBeInTheDocument();
-    expect(within(header).getByTestId("chapter-page-title")).toHaveTextContent("Chapter 02 / Signal Vote");
-    expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Back to Console" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-page-header")).getByTestId("chapter-page-title")).toHaveTextContent(
+      "Chapter 02 / Signal Vote",
+    );
+    expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
   it("shows the chapters control in the concert menu on the first-visit screen", async () => {
