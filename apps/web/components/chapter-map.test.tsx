@@ -10,6 +10,7 @@ describe("ChapterMap", () => {
     expect(screen.getByText("Outage Control Console")).toBeInTheDocument();
     expect(screen.getByText("Chapter 01")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-1-status-light")).toHaveAttribute("data-state", "complete");
     expect(screen.getByText("Chapter 02")).toBeInTheDocument();
     expect(screen.getByText("Live Vote")).toBeInTheDocument();
     expect(screen.getByText("Chapter 03")).toBeInTheDocument();
@@ -21,6 +22,7 @@ describe("ChapterMap", () => {
 
     expect(screen.getByText("Mint Available")).toBeInTheDocument();
     expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chapter-1-status-light")).toHaveAttribute("data-state", "live");
   });
 
   it("uses thumbnail alignment and status lights", () => {
