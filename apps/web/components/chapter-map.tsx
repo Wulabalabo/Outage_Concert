@@ -12,7 +12,9 @@ type ChapterMapProps = {
 };
 
 const cardBaseClass =
-  "flex min-h-[25rem] flex-col overflow-hidden rounded-lg border text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)] outline-none transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]";
+  "flex min-h-[25rem] flex-col overflow-hidden rounded-lg border text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)]";
+
+const interactiveCardClass = `${cardBaseClass} outline-none transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]`;
 
 const moduleBodyClass = "flex flex-1 flex-col border-t border-white/10 bg-[rgba(5,18,29,0.68)] p-5";
 
@@ -71,7 +73,7 @@ export function ChapterMap({ connectButton, hasSft, onOpenChapter }: ChapterMapP
 
         <section className="grid flex-1 content-center gap-4 md:grid-cols-3">
           <button
-            className={`${cardBaseClass} hover:border-[#14d1ff]/70 hover:shadow-[0_0_46px_rgba(20,209,255,0.2)] ${
+            className={`${interactiveCardClass} hover:border-[#14d1ff]/70 hover:shadow-[0_0_46px_rgba(20,209,255,0.2)] ${
               hasSft
                 ? "border-white/10 bg-white/[0.035] grayscale"
                 : "border-[#237bff]/45 bg-[#0f1726] shadow-[0_0_42px_rgba(35,123,255,0.18)]"
@@ -100,7 +102,7 @@ export function ChapterMap({ connectButton, hasSft, onOpenChapter }: ChapterMapP
           </button>
 
           <button
-            className={`${cardBaseClass} border-[#14d1ff]/70 bg-[#102235] shadow-[0_0_62px_rgba(20,209,255,0.28)] ring-1 ring-[#14d1ff]/20 hover:border-[#adc7ff] hover:bg-[#122a42] hover:shadow-[0_0_72px_rgba(20,209,255,0.38)]`}
+            className={`${interactiveCardClass} border-[#14d1ff]/70 bg-[#102235] shadow-[0_0_62px_rgba(20,209,255,0.28)] ring-1 ring-[#14d1ff]/20 hover:border-[#adc7ff] hover:bg-[#122a42] hover:shadow-[0_0_72px_rgba(20,209,255,0.38)]`}
             onClick={() => onOpenChapter("vote")}
             type="button"
           >

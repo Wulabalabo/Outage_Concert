@@ -1,7 +1,40 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ChapterMap } from "./chapter-map";
+
+vi.mock("@/components/chapter-page-header", () => ({
+  ChapterPageHeader({
+    leftSlot,
+    rightSlot,
+    title,
+  }: {
+    leftSlot?: ReactNode;
+    rightSlot?: ReactNode;
+    title: string;
+  }) {
+    return (
+      <header
+        className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-3 px-4 py-4"
+        data-testid="chapter-page-header"
+      >
+        <div className="flex min-w-0 justify-self-start" data-testid="chapter-header-left">
+          {leftSlot}
+        </div>
+        <div className="min-w-0 text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Outage Concert</p>
+          <h1 className="truncate text-xl font-bold tracking-normal sm:text-2xl" data-testid="chapter-page-title">
+            {title}
+          </h1>
+        </div>
+        <div className="flex min-w-0 justify-self-end" data-testid="chapter-header-right">
+          {rightSlot}
+        </div>
+      </header>
+    );
+  },
+}));
 
 describe("ChapterMap", () => {
   it("renders control console title and chapter routing states", () => {
@@ -38,12 +71,11 @@ describe("ChapterMap", () => {
   it("keeps unified header with wallet on right", () => {
     render(<ChapterMap connectButton={<button type="button">Connect</button>} hasSft={false} onOpenChapter={vi.fn()} />);
 
-    expect(screen.getByTestId("app-menu-bar")).toHaveClass(
-      "grid-cols-1",
-      "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
+    expect(screen.getByTestId("chapter-page-header")).toHaveClass(
+      "grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Outage Control Console");
-    expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
   it("allows vertical scrolling without horizontal overflow", () => {
@@ -51,5 +83,20 @@ describe("ChapterMap", () => {
 
     expect(screen.getByRole("main")).toHaveClass("overflow-x-hidden", "overflow-y-auto");
     expect(screen.getByRole("button", { name: /The Outage Concert/i })).toHaveClass("motion-safe:hover:-translate-y-1");
+  });
+
+  it("routes only unlocked chapter cards", () => {
+    const onOpenChapter = vi.fn();
+    render(<ChapterMap hasSft={false} onOpenChapter={onOpenChapter} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /The Outage Concert/i }));
+    expect(onOpenChapter).toHaveBeenCalledWith("concert");
+
+    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+    expect(onOpenChapter).toHaveBeenCalledWith("vote");
+
+    expect(screen.queryByRole("button", { name: /Classified Incident/i })).toBeNull();
+    expect(screen.getByText("Classified Incident")).toBeInTheDocument();
+    expect(screen.getByText("Classified Incident").closest("article")).not.toHaveClass("motion-safe:hover:-translate-y-1");
   });
 });
