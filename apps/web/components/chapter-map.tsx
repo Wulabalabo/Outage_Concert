@@ -12,14 +12,14 @@ type ChapterMapProps = {
 };
 
 const cardBaseClass =
-  "min-h-[26rem] overflow-hidden rounded-lg border text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)] outline-none transition duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]";
+  "flex min-h-[25rem] flex-col overflow-hidden rounded-lg border text-left shadow-[0_20px_52px_rgba(0,0,0,0.42)] outline-none transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]";
 
-const cardBodyClass = "p-5";
+const moduleBodyClass = "flex flex-1 flex-col border-t border-white/10 bg-[rgba(5,18,29,0.68)] p-5";
 
 function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "vote" | "locked" }) {
   if (tone === "concert") {
     return (
-      <div aria-label={label} className="relative aspect-video overflow-hidden border-b border-white/10">
+      <div aria-label={label} className="relative grid aspect-video place-items-center overflow-hidden border-b border-white/10">
         <video
           aria-hidden="true"
           autoPlay
@@ -31,7 +31,7 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
           src="/bg.mp4"
         />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(1,4,10,0.08),rgba(1,4,10,0.58))]" />
-        <Droplet aria-hidden="true" className="absolute bottom-4 left-4 h-8 w-8 text-[#adc7ff]" />
+        <Droplet aria-hidden="true" className="relative z-10 h-12 w-12 text-[#adc7ff] drop-shadow-[0_0_20px_rgba(173,199,255,0.42)]" />
       </div>
     );
   }
@@ -39,7 +39,7 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
   return (
     <div
       aria-label={label}
-      className={`relative grid aspect-video overflow-hidden border-b border-white/10 ${
+      className={`relative grid aspect-video place-items-center overflow-hidden border-b border-white/10 ${
         tone === "vote"
           ? "bg-[linear-gradient(135deg,#071522,#12385a_54%,#061018)]"
           : "bg-[linear-gradient(135deg,#10080d,#33131f_48%,#050509)]"
@@ -63,10 +63,11 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
 
 export function ChapterMap({ connectButton, hasSft, onOpenChapter }: ChapterMapProps) {
   return (
-    <main className="relative isolate min-h-dvh overflow-hidden bg-black text-white">
-      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(20,209,255,0.14),transparent_42%),linear-gradient(180deg,#05070d,#0b0e14_52%,#020409)]" />
+    <main className="relative isolate min-h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
+      <div className="fixed inset-0 bg-[linear-gradient(115deg,transparent_0_48%,rgba(20,209,255,0.055)_49%,transparent_50%)] bg-[length:22px_22px]" />
+      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_72%_16%,rgba(20,209,255,0.18),transparent_36%),linear-gradient(180deg,#04070d,#09131d_52%,#020409)]" />
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-5 sm:px-7">
-        <ChapterPageHeader rightSlot={connectButton} title="Chapter Select" />
+        <ChapterPageHeader rightSlot={connectButton} title="Outage Control Console" />
 
         <section className="grid flex-1 content-center gap-4 md:grid-cols-3">
           <button
@@ -79,47 +80,60 @@ export function ChapterMap({ connectButton, hasSft, onOpenChapter }: ChapterMapP
             type="button"
           >
             <ChapterThumbnail label="Chapter 1 thumbnail" tone="concert" />
-            <div className={cardBodyClass}>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#adc7ff]">Chapter 1</p>
+            <div className={moduleBodyClass}>
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#adc7ff]">Chapter 01</p>
               <h2 className="mt-3 text-2xl font-bold">The Outage Concert</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
                 The first signal. Mint the SFT and enter the incident log.
               </p>
-              <span className="mt-8 inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#e1e2eb]">
-                {hasSft ? "Completed" : "Mint Available"}
-              </span>
+              <div className="mt-auto flex items-center justify-between gap-3 pt-6">
+                <span className="inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#e1e2eb]">
+                  {hasSft ? "Completed" : "Mint Available"}
+                </span>
+                <span
+                  className="control-room-status-light"
+                  data-state={hasSft ? "complete" : "live"}
+                  data-testid="chapter-1-status-light"
+                />
+              </div>
             </div>
           </button>
 
           <button
-            className={`${cardBaseClass} border-[#14d1ff]/55 bg-[#102235] shadow-[0_0_48px_rgba(20,209,255,0.2)] hover:border-[#adc7ff] hover:bg-[#122a42] hover:shadow-[0_0_58px_rgba(20,209,255,0.3)]`}
+            className={`${cardBaseClass} border-[#14d1ff]/70 bg-[#102235] shadow-[0_0_62px_rgba(20,209,255,0.28)] ring-1 ring-[#14d1ff]/20 hover:border-[#adc7ff] hover:bg-[#122a42] hover:shadow-[0_0_72px_rgba(20,209,255,0.38)]`}
             onClick={() => onOpenChapter("vote")}
             type="button"
           >
             <ChapterThumbnail label="Chapter 2 thumbnail" tone="vote" />
-            <div className={cardBodyClass}>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Chapter 2</p>
-              <h2 className="mt-3 text-2xl font-bold">The Vote</h2>
+            <div className={moduleBodyClass}>
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Chapter 02</p>
+              <h2 className="mt-3 text-2xl font-bold">Signal Vote</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
-                Everyone can vote. SFT holders broadcast with 100x signal.
+                Choose the next incident direction. Public wallets count 1x; SFT holders transmit at 100x.
               </p>
-              <span className="mt-8 inline-flex rounded-md border border-[#14d1ff]/35 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#14d1ff]">
-                Live Vote
-              </span>
+              <div className="mt-auto flex items-center justify-between gap-3 pt-6">
+                <span className="inline-flex rounded-md border border-[#14d1ff]/35 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#14d1ff]">
+                  Live Vote
+                </span>
+                <span className="control-room-status-light" data-state="live" data-testid="chapter-2-status-light" />
+              </div>
             </div>
           </button>
 
           <article className={`${cardBaseClass} border-white/10 bg-white/[0.025] opacity-65`}>
             <ChapterThumbnail label="Chapter 3 thumbnail" tone="locked" />
-            <div className={cardBodyClass}>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c1c6d6]">Chapter 3</p>
+            <div className={moduleBodyClass}>
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c1c6d6]">Chapter 03</p>
               <h2 className="mt-3 text-2xl font-bold">Classified Incident</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
                 The next door opens after the community signal stabilizes.
               </p>
-              <span className="mt-8 inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#c1c6d6]">
-                Locked
-              </span>
+              <div className="mt-auto flex items-center justify-between gap-3 pt-6">
+                <span className="inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#c1c6d6]">
+                  Locked
+                </span>
+                <span className="control-room-status-light" data-state="locked" data-testid="chapter-3-status-light" />
+              </div>
             </div>
           </article>
         </section>
