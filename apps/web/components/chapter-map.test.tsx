@@ -81,7 +81,7 @@ describe("ChapterMap", () => {
   it("allows vertical scrolling without horizontal overflow", () => {
     render(<ChapterMap connectButton={<button type="button">Connect</button>} hasSft={false} onOpenChapter={vi.fn()} />);
 
-    expect(screen.getByRole("main")).toHaveClass("overflow-x-hidden", "overflow-y-auto");
+    expect(screen.getByRole("main")).toHaveClass("h-dvh", "overflow-x-hidden", "overflow-y-auto");
     expect(screen.getByRole("button", { name: /The Outage Concert/i })).toHaveClass("motion-safe:hover:-translate-y-1");
   });
 

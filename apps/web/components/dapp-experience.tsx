@@ -446,7 +446,7 @@ function DappSurface() {
 
   if (activeChapter === "vote") {
     return (
-      <main className="min-h-dvh bg-black text-white">
+      <main className="h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
         <ChapterPageHeader
           leftSlot={
             <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">

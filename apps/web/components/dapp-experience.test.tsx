@@ -161,6 +161,7 @@ describe("DappExperience", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
 
+    expect(screen.getByRole("main")).toHaveClass("h-dvh", "overflow-x-hidden", "overflow-y-auto");
     expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Back to Console" })).toBeInTheDocument();
     expect(within(screen.getByTestId("chapter-page-header")).getByTestId("chapter-page-title")).toHaveTextContent(
       "Chapter 02 / Signal Vote",

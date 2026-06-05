@@ -135,6 +135,7 @@ describe("VotePanel", () => {
     expect(screen.getByText("101 weighted / 2 raw")).toBeInTheDocument();
     expect(screen.getByText("1 holder / 1 public")).toBeInTheDocument();
     expect(screen.getByTestId("signal-bar-beg_for_liquidity")).toHaveStyle({ width: "100%" });
+    expect(screen.getByTestId("signal-bar-beg_for_liquidity")).toHaveClass("bg-[linear-gradient(90deg,#14d1ff,#237bff)]");
     expect(screen.getByTestId("signal-bar-justin_bieber_concert")).toHaveStyle({ width: "6%" });
   });
 

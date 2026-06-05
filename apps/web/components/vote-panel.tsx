@@ -221,7 +221,7 @@ export function VotePanel({
                         </p>
                         <div className="h-2 overflow-hidden rounded-full bg-white/10">
                           <span
-                            className="control-room-signal-fill block h-full"
+                            className="control-room-signal-fill block h-full bg-[linear-gradient(90deg,#14d1ff,#237bff)] shadow-[0_0_16px_rgba(20,209,255,0.45)]"
                             data-testid={`signal-bar-${option.id}`}
                             style={{ width: signalWidth }}
                           />
