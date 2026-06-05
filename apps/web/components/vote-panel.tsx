@@ -119,7 +119,7 @@ export function VotePanel({
         <div className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Chapter 02 / Signal Vote</p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-normal" id="chapter-vote-title">
+            <h2 className="mt-2 font-display text-2xl font-bold leading-tight tracking-normal sm:text-3xl" id="chapter-vote-title">
               {poll.title}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[#c1c6d6]">{poll.subtitle}</p>
