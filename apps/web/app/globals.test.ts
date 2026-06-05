@@ -19,3 +19,13 @@ describe("global CSS dApp Kit theme", () => {
     expect(dappKitTheme).toMatch(/--border:\s*(?:hsl|rgb|oklch)\(/);
   });
 });
+
+describe("global control room motion CSS", () => {
+  it("defines reusable live status and signal fill classes", () => {
+    expect(getRuleBody(".control-room-status-light")).toMatch(/border-radius:\s*999px/);
+    expect(getRuleBody(".control-room-status-light[data-state=\"live\"]")).toMatch(
+      /animation:\s*control-room-pulse/,
+    );
+    expect(getRuleBody(".control-room-signal-fill")).toMatch(/animation:\s*control-room-signal-fill/);
+  });
+});

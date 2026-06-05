@@ -121,6 +121,59 @@ mysten-dapp-kit-connect-button::part(trigger) {
   }
 }
 
+@keyframes control-room-pulse {
+  0%,
+  100% {
+    opacity: 0.56;
+    transform: scale(0.92);
+    box-shadow: 0 0 0 rgba(20, 209, 255, 0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 18px rgba(20, 209, 255, 0.76);
+  }
+}
+
+@keyframes control-room-signal-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.control-room-status-light {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  border-radius: 999px;
+  background: #667085;
+  box-shadow: none;
+}
+
+.control-room-status-light[data-state="live"] {
+  background: #14d1ff;
+  animation: control-room-pulse 2.4s ease-in-out infinite;
+}
+
+.control-room-status-light[data-state="complete"] {
+  background: #74ffcf;
+  box-shadow: 0 0 14px rgba(116, 255, 207, 0.46);
+}
+
+.control-room-status-light[data-state="locked"] {
+  background: #687083;
+}
+
+.control-room-signal-fill {
+  transform-origin: left center;
+  animation: control-room-signal-fill 700ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
