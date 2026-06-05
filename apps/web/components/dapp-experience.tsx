@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentAccount, useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { ConnectButton } from "@mysten/dapp-kit-react/ui";
+import { appMenuButtonClass } from "@/components/app-menu-bar";
 import { Providers } from "@/app/providers";
 import { AdminPanel } from "@/components/admin-panel";
 import { AppShell } from "@/components/app-shell";
@@ -55,9 +56,6 @@ function isFailedExecution(result: unknown) {
   const executed = result as ExecutedTransaction;
   return executed.$kind === "FailedTransaction" || executed.FailedTransaction?.status?.success === false;
 }
-
-const chapterNavButtonClass =
-  "rounded-md border border-[#adc7ff]/30 bg-black/72 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#e1e2eb] shadow-[0_14px_36px_rgba(0,0,0,0.34)] backdrop-blur-xl transition hover:border-[#14d1ff]/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff]";
 
 export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -409,7 +407,7 @@ function DappSurface() {
   const handleVote = useCallback(
     async (optionId: PollOptionId) => {
       if (!accountAddress) {
-        setError("Connect wallet to make noise.");
+        setError("Connect wallet to vote.");
         return;
       }
 
@@ -449,15 +447,16 @@ function DappSurface() {
       <main className="min-h-dvh bg-black text-white">
         <ChapterPageHeader
           leftSlot={
-            <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">
-              Back to Chapters
+            <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
+              Back to Console
             </button>
           }
           rightSlot={<ConnectButton />}
-          title="Chapter 2: The Vote"
+          title="Chapter 02 / Signal Vote"
         />
         <VotePanel
           accountAddress={accountAddress}
+          errorMessage={error ?? pollResultsError}
           hasSft={Boolean(ownedSft)}
           isLoadingResults={isPollResultsLoading}
           isSubmitting={isVoteSubmitting}
@@ -465,10 +464,6 @@ function DappSurface() {
           results={pollResults}
           selectedOptionId={selectedOptionId}
         />
-        {error ? <p className="px-4 pb-4 text-center text-xs text-[#ffb4ab]">{error}</p> : null}
-        {pollResultsError ? (
-          <p className="px-4 pb-4 text-center text-xs text-[#ffb4ab]">{pollResultsError}</p>
-        ) : null}
       </main>
     );
   }
@@ -494,7 +489,7 @@ function DappSurface() {
       }
       isMobileMintOpen={isMintSheetOpen}
       menuActions={
-        <button className={chapterNavButtonClass} onClick={() => setActiveChapter("map")} type="button">
+        <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
           Chapters
         </button>
       }
@@ -504,8 +499,12 @@ function DappSurface() {
     >
       <div className="space-y-4">
         {isLoading ? (
-          <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#a6e6ff]">
-            Syncing on-chain state
+          <div
+            aria-live="polite"
+            className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-mono text-xs uppercase tracking-[0.12em] text-[#a6e6ff]"
+            role="status"
+          >
+            Syncing on-chain state...
           </div>
         ) : null}
         <MintPanel

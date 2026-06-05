@@ -100,13 +100,13 @@ describe("DappExperience", () => {
     expect(screen.getByRole("button", { name: /Start Concert/i })).toBeInTheDocument();
   });
 
-  it("shows chapter select for returning visitors", async () => {
+  it("shows Outage Control Console for returning visitors", async () => {
     window.localStorage.setItem("outage_chronicles_has_visited", "1");
     const { default: DappExperience } = await import("./dapp-experience");
 
     render(<DappExperience />);
 
-    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
+    expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
 
   it("keeps the first render stable before reading returning visitor state", async () => {
@@ -117,22 +117,22 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
+    expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
 
-  it("lets returning visitors open chapter 2, connect, and return to chapter select", async () => {
+  it("lets returning visitors open chapter 2, connect, and return to Outage Control Console", async () => {
     window.localStorage.setItem("outage_chronicles_has_visited", "1");
     const { default: DappExperience } = await import("./dapp-experience");
 
     render(<DappExperience />);
 
-    fireEvent.click(screen.getByRole("button", { name: /The Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
 
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Back to Chapters|Chapter Select/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Back to Console/i }));
 
-    expect(await screen.findByText("Chapter Select")).toBeInTheDocument();
+    expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
 
   it("uses the same left-title-right header layout on chapter 2", async () => {
@@ -141,13 +141,13 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    fireEvent.click(screen.getByRole("button", { name: /The Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
 
-    const header = screen.getByTestId("chapter-page-header");
+    const header = screen.getByTestId("app-menu-bar");
 
-    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Back to Chapters" })).toBeInTheDocument();
-    expect(within(header).getByTestId("chapter-page-title")).toHaveTextContent("Chapter 2: The Vote");
-    expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Back to Console" })).toBeInTheDocument();
+    expect(within(header).getByTestId("chapter-page-title")).toHaveTextContent("Chapter 02 / Signal Vote");
+    expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
   it("shows the chapters control in the concert menu on the first-visit screen", async () => {
