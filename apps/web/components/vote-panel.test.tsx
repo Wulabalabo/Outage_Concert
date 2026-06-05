@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { fetchPollResults } from "@/lib/polls/client";
@@ -18,13 +18,13 @@ const { mockPoll } = vi.hoisted(() => ({
       {
         id: "beg_for_liquidity",
         title: "Beg for $100,000 Liquidity",
-        joke: "The developer wears a damaged suit and sings outside a VC office until a pool appears.",
+        joke: "The developer sings outside a VC office until a pool appears.",
         signal: "Token, liquidity, and market narrative.",
       },
       {
         id: "justin_bieber_concert",
         title: "Invite Justin Bieber",
-        joke: "If the budget fails, his on-chain shadow will perform a 404-minute acoustic set.",
+        joke: "If the budget fails, his on-chain shadow performs a 404-minute set.",
         signal: "Concert, livestream, music, and content-event direction.",
       },
     ],
@@ -36,104 +36,144 @@ vi.mock("@/lib/polls/config", () => ({
   getChapterVotePoll: () => mockPoll,
 }));
 
+const pollResults: PollResults = {
+  byOption: {
+    beg_for_liquidity: {
+      rawVoteCount: 2,
+      weightedVoteCount: 101,
+      holderVoteCount: 1,
+      publicVoteCount: 1,
+    },
+    justin_bieber_concert: {
+      rawVoteCount: 1,
+      weightedVoteCount: 1,
+      holderVoteCount: 0,
+      publicVoteCount: 1,
+    },
+  },
+  totalHolderVotes: 1,
+  totalPublicVotes: 2,
+  totalRawVotes: 3,
+  totalWeightedVotes: 102,
+};
+
+const defaultProps = {
+  hasSft: false,
+  isSubmitting: false,
+  onVote: vi.fn(),
+  selectedOptionId: null,
+};
+
 describe("VotePanel", () => {
   beforeEach(() => {
     mockPoll.isOpen = true;
   });
 
-  it("shows public 1x voting power when the wallet has no SFT", () => {
-    render(
-      <VotePanel
-        accountAddress="0xpublic"
-        hasSft={false}
-        isSubmitting={false}
-        onVote={vi.fn()}
-        selectedOptionId={null}
-      />,
-    );
+  it("renders the dashboard header and connected public signal overview", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
 
-    expect(screen.getByText("Signal Strength: 1x Civilian Noise")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cast 1x Signal: Beg for $100,000 Liquidity" }),
-    ).toHaveTextContent("Cast 1x");
+    expect(screen.getByText("Chapter 02 / Signal Vote")).toBeInTheDocument();
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("1x Public Signal");
+
+    const metrics = screen.getByTestId("vote-dashboard-metrics");
+    expect(within(metrics).getByText("Weighted Signal")).toBeInTheDocument();
+    expect(within(metrics).getByText("Raw Wallets")).toBeInTheDocument();
+    expect(within(metrics).getByText("Holder / Public")).toBeInTheDocument();
+
+    const feed = screen.getByTestId("signal-feed");
+    expect(within(feed).getByText("Latest Vote Wins")).toBeInTheDocument();
+    expect(within(feed).getByText("SFT Holder")).toBeInTheDocument();
   });
 
-  it("shows holder 100x amplifier when the wallet owns an SFT", () => {
-    render(
-      <VotePanel
-        accountAddress="0xholder"
-        hasSft
-        isSubmitting={false}
-        onVote={vi.fn()}
-        selectedOptionId={null}
-      />,
-    );
+  it("shows disconnected state and disables vote actions behind wallet connection", () => {
+    render(<VotePanel {...defaultProps} />);
 
-    expect(screen.getByText("Signal Strength: 100x Holder Amplifier Active")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cast 100x Holder Signal: Invite Justin Bieber" }),
-    ).toHaveTextContent("Cast 100x");
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("Wallet Disconnected");
+    for (const button of screen.getAllByRole("button", { name: /^Connect wallet to vote:/ })) {
+      expect(button).toBeDisabled();
+    }
   });
 
-  it("shows closed state instead of cast labels when the poll is closed", () => {
+  it("shows connected public state with 1x signal actions", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
+
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("1x Public Signal");
+    expect(
+      screen.getByRole("button", {
+        name: "Transmit 1x signal: Beg for $100,000 Liquidity",
+      }),
+    ).toHaveTextContent("Transmit 1x");
+  });
+
+  it("shows holder state with 100x amplifier actions", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
+
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("100x Holder Amplifier");
+    expect(
+      screen.getByRole("button", {
+        name: "Transmit 100x signal: Invite Justin Bieber",
+      }),
+    ).toHaveTextContent("Transmit 100x");
+  });
+
+  it("shows closed state and labels all vote actions as closed", () => {
     mockPoll.isOpen = false;
 
-    render(
-      <VotePanel
-        accountAddress="0xholder"
-        hasSft
-        isSubmitting={false}
-        onVote={vi.fn()}
-        selectedOptionId={null}
-      />,
-    );
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
 
-    expect(screen.getAllByText("Poll Closed").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: /Poll Closed:/i })).toHaveLength(mockPoll.options.length);
-    expect(screen.getAllByRole("button", { name: /Poll Closed:/i })[0]).toHaveTextContent("Poll Closed");
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("Poll Closed");
+    for (const button of screen.getAllByRole("button", { name: /^Poll closed:/ })) {
+      expect(button).toBeDisabled();
+    }
   });
 
-  it("shows weighted and raw vote results for each option", () => {
-    const ResultVotePanel = VotePanel as React.ComponentType<
-      React.ComponentProps<typeof VotePanel> & { isLoadingResults: boolean; results: PollResults }
-    >;
+  it("shows weighted totals, option result lines, and scaled signal bars", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft results={pollResults} />);
 
-    render(
-      <ResultVotePanel
-        accountAddress="0xholder"
-        hasSft
-        isLoadingResults={false}
-        isSubmitting={false}
-        onVote={vi.fn()}
-        results={{
-          byOption: {
-            beg_for_liquidity: {
-              rawVoteCount: 2,
-              weightedVoteCount: 101,
-              holderVoteCount: 1,
-              publicVoteCount: 1,
-            },
-            justin_bieber_concert: {
-              rawVoteCount: 1,
-              weightedVoteCount: 1,
-              holderVoteCount: 0,
-              publicVoteCount: 1,
-            },
-          },
-          totalHolderVotes: 1,
-          totalPublicVotes: 2,
-          totalRawVotes: 3,
-          totalWeightedVotes: 102,
-        }}
-        selectedOptionId={null}
-      />,
-    );
-
-    expect(screen.getByText("Weighted Signal")).toBeInTheDocument();
     expect(screen.getByText("102")).toBeInTheDocument();
     expect(screen.getByText("3 wallets")).toBeInTheDocument();
     expect(screen.getByText("101 weighted / 2 raw")).toBeInTheDocument();
     expect(screen.getByText("1 holder / 1 public")).toBeInTheDocument();
+    expect(screen.getByTestId("signal-bar-beg_for_liquidity")).toHaveStyle({ width: "100%" });
+    expect(screen.getByTestId("signal-bar-justin_bieber_concert")).toHaveStyle({ width: "6%" });
+  });
+
+  it("marks the selected option article as current with the signal border", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft selectedOptionId="beg_for_liquidity" />);
+
+    const selectedOption = screen.getByText("Beg for $100,000 Liquidity").closest("article");
+    expect(selectedOption).toHaveAttribute("aria-current", "true");
+    expect(selectedOption).toHaveClass("border-[#14d1ff]");
+  });
+
+  it("renders dashboard-local poll errors as alerts", () => {
+    render(<VotePanel {...defaultProps} errorMessage="Poll service offline." />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Poll service offline.");
+  });
+
+  it("preserves the metrics area with placeholders while results load", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xpublic" isLoadingResults />);
+
+    const metrics = screen.getByTestId("vote-dashboard-metrics");
+    expect(within(metrics).getByText("Weighted Signal")).toBeInTheDocument();
+    expect(within(metrics).getAllByText("-")).toHaveLength(3);
+  });
+
+  it("keeps vote options readable across dashboard breakpoints", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
+
+    expect(screen.getByTestId("vote-options-grid")).toHaveClass("lg:grid-cols-2", "xl:grid-cols-3");
+  });
+
+  it("uses visible focus rings on vote action buttons", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Transmit 100x signal: Beg for $100,000 Liquidity",
+      }),
+    ).toHaveClass("focus-visible:ring-2", "focus-visible:ring-[#14d1ff]");
   });
 });
 
