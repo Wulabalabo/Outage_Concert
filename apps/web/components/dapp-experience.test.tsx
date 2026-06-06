@@ -169,6 +169,22 @@ describe("DappExperience", () => {
     expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
+  it("uses the chapter vote video as a blurred fixed background on chapter 2", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    const { container } = render(<DappExperience />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+
+    const background = container.querySelector('[data-testid="vote-page-background"]');
+    const video = background?.querySelector("video");
+
+    expect(background).toHaveClass("fixed", "inset-0", "blur-2xl");
+    expect(video).toHaveAttribute("src", "/vote.mp4");
+    expect(video).toHaveClass("object-cover", "scale-110");
+  });
+
   it("shows the chapters control in the concert menu on the first-visit screen", async () => {
     window.localStorage.clear();
     const { default: DappExperience } = await import("./dapp-experience");

@@ -62,6 +62,8 @@ textarea {
 
 mysten-dapp-kit-connect-button {
   /* dApp Kit consumes raw CSS colors from these variables, not Tailwind HSL fragments. */
+  position: relative;
+  z-index: 122;
   --background: hsl(224 23% 13%);
   --foreground: hsl(225 22% 90%);
   --primary: #1976ff;

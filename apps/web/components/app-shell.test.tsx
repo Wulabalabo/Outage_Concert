@@ -72,6 +72,7 @@ describe("AppShell", () => {
     expect(screen.getByTestId("app-menu-bar")).toHaveClass(
       "sticky",
       "top-0",
+      "z-[120]",
     );
     expect(screen.getByTestId("app-menu-bar-frame")).toHaveClass(
       "max-w-[1500px]",
@@ -83,6 +84,9 @@ describe("AppShell", () => {
     expect(screen.getByTestId("header-title-copy")).toHaveClass("w-48", "sm:w-[22rem]");
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 01 / The Outage Concert");
     expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(screen.getByTestId("header-actions")).toHaveClass("relative", "z-[121]", "overflow-visible");
+    expect(screen.getByTestId("connect-wallet-wrap")).toHaveClass("overflow-visible");
+    expect(screen.getByTestId("connect-wallet-wrap")).not.toHaveClass("overflow-hidden");
   });
 
   it("reserves lower page space for future lyrics", () => {

@@ -22,7 +22,7 @@ export function HeaderIconButton({
   onClick: () => void;
 }) {
   return (
-    <div className="relative z-[91] shrink-0">
+    <div className="relative z-[121] shrink-0">
       <button
         aria-label={label}
         className="grid h-11 w-11 place-items-center rounded-lg border border-white/15 bg-white/10 text-[#dce9ff] shadow-[0_14px_36px_rgba(0,0,0,0.32)] backdrop-blur-xl transition hover:bg-white/16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] sm:h-14 sm:w-14 sm:rounded-xl"
@@ -39,14 +39,17 @@ export function HeaderIconButton({
 export function AppMenuBar({ leftSlot, rightSlot, title }: AppMenuBarProps) {
   return (
     <header
-      className="sticky top-0 z-[90] shrink-0 border-b border-white/10 bg-black/72 backdrop-blur-xl"
+      className="sticky top-0 z-[120] shrink-0 border-b border-white/10 bg-black/72 backdrop-blur-xl"
       data-testid="app-menu-bar"
     >
       <div
         className="mx-auto grid min-h-[7.75rem] w-full max-w-[1500px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:min-h-24 sm:grid-cols-[minmax(0,1fr)_minmax(0,26.5rem)_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-4 sm:px-7 lg:px-9"
         data-testid="app-menu-bar-frame"
       >
-        <div className="col-start-1 row-start-2 flex min-w-0 justify-self-start" data-testid="header-left">
+        <div
+          className="col-start-1 row-start-2 flex min-w-0 items-center justify-self-start sm:row-start-1"
+          data-testid="header-left"
+        >
           {leftSlot}
         </div>
         <div
@@ -70,7 +73,7 @@ export function AppMenuBar({ leftSlot, rightSlot, title }: AppMenuBarProps) {
           </div>
         </div>
         <div
-          className="col-start-2 row-start-2 flex min-w-0 shrink-0 items-center justify-self-end gap-2 sm:col-start-3 sm:row-start-1 sm:gap-6"
+          className="relative z-[121] col-start-2 row-start-2 flex min-w-0 flex-wrap items-center justify-self-end gap-2 overflow-visible sm:col-start-3 sm:row-start-1 sm:flex-nowrap sm:gap-6"
           data-testid="header-actions"
         >
           {rightSlot}

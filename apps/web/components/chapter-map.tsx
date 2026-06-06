@@ -20,21 +20,27 @@ const interactiveCardClass = `${cardBaseClass} outline-none transition duration-
 const moduleBodyClass = "flex flex-1 flex-col border-t border-white/10 bg-[rgba(5,18,29,0.68)] p-5";
 
 function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "vote" | "locked" }) {
-  if (tone === "concert") {
+  if (tone === "concert" || tone === "vote") {
     return (
       <div aria-label={label} className="relative grid aspect-video place-items-center overflow-hidden border-b border-white/10">
         <video
           aria-hidden="true"
           autoPlay
-          className="absolute inset-0 h-full w-full object-cover object-[42%_50%] opacity-80 saturate-[0.92] contrast-[1.04]"
+          className={`absolute inset-0 h-full w-full object-cover saturate-[0.92] contrast-[1.04] ${
+            tone === "vote" ? "object-center opacity-85" : "object-[42%_50%] opacity-80"
+          }`}
           loop
           muted
           playsInline
           preload="metadata"
-          src="/bg.mp4"
+          src={tone === "vote" ? "/vote.mp4" : "/bg.mp4"}
         />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(1,4,10,0.08),rgba(1,4,10,0.58))]" />
-        <Droplet aria-hidden="true" className="relative z-10 h-12 w-12 text-[#adc7ff] drop-shadow-[0_0_20px_rgba(173,199,255,0.42)]" />
+        {tone === "vote" ? (
+          <RadioTower aria-hidden="true" className="relative z-10 h-12 w-12 text-[#14d1ff] drop-shadow-[0_0_20px_rgba(20,209,255,0.48)]" />
+        ) : (
+          <Droplet aria-hidden="true" className="relative z-10 h-12 w-12 text-[#adc7ff] drop-shadow-[0_0_20px_rgba(173,199,255,0.42)]" />
+        )}
       </div>
     );
   }
@@ -42,11 +48,7 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
   return (
     <div
       aria-label={label}
-      className={`relative grid aspect-video place-items-center overflow-hidden border-b border-white/10 ${
-        tone === "vote"
-          ? "bg-[linear-gradient(135deg,#071522,#12385a_54%,#061018)]"
-          : "bg-[linear-gradient(135deg,#10080d,#33131f_48%,#050509)]"
-      }`}
+      className="relative grid aspect-video place-items-center overflow-hidden border-b border-white/10 bg-[linear-gradient(135deg,#10080d,#33131f_48%,#050509)]"
     >
       <div className="absolute inset-x-5 top-6 h-px bg-white/25" />
       <div className="absolute inset-x-8 top-1/2 h-px bg-white/15" />
@@ -54,11 +56,7 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
       <div className="absolute left-6 top-6 h-20 w-px bg-white/15" />
       <div className="absolute right-8 top-10 h-16 w-px bg-white/10" />
       <div className="relative z-10 grid place-items-center">
-        {tone === "vote" ? (
-          <RadioTower aria-hidden="true" className="h-12 w-12 text-[#14d1ff] drop-shadow-[0_0_20px_rgba(20,209,255,0.48)]" />
-        ) : (
-          <Lock aria-hidden="true" className="h-12 w-12 text-[#ff8aa6] drop-shadow-[0_0_18px_rgba(255,77,109,0.36)]" />
-        )}
+        <Lock aria-hidden="true" className="h-12 w-12 text-[#ff8aa6] drop-shadow-[0_0_18px_rgba(255,77,109,0.36)]" />
       </div>
     </div>
   );

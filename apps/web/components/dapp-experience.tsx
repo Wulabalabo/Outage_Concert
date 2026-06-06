@@ -96,6 +96,27 @@ export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
   );
 }
 
+function VotePageBackground() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 overflow-hidden blur-2xl"
+      data-testid="vote-page-background"
+    >
+      <video
+        autoPlay
+        className="h-full w-full scale-110 object-cover opacity-55 saturate-[0.92] contrast-[1.08]"
+        loop
+        muted
+        playsInline
+        preload="auto"
+        src="/vote.mp4"
+      />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,5,10,0.68),rgba(2,8,15,0.56)_46%,rgba(0,0,0,0.82))]" />
+    </div>
+  );
+}
+
 function DappSurface() {
   const account = useCurrentAccount();
   const client = useCurrentClient();
@@ -497,27 +518,31 @@ function DappSurface() {
 
   if (activeChapter === "vote") {
     return (
-      <main className="h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
+      <main className="relative isolate h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
+        <VotePageBackground />
+        <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(20,209,255,0.16),transparent_34%),linear-gradient(180deg,rgba(2,5,10,0.3),rgba(0,0,0,0.42))]" />
         <ChapterPageHeader
           leftSlot={chapterMenuActions}
           rightSlot={<ConnectButton />}
           title="Chapter 02 / Signal Vote"
         />
-        <VotePanel
-          accountAddress={accountAddress}
-          canReopenPoll={votePoll ? new Date(votePoll.closesAt).getTime() > Date.now() : false}
-          errorMessage={error ?? pollResultsError}
-          hasSft={Boolean(ownedSft)}
-          isAdmin={isAdmin}
-          isAdminPending={isVoteAdminPending}
-          isLoadingResults={isPollResultsLoading}
-          isSubmitting={isVoteSubmitting}
-          onAdminAction={handleVoteAdminAction}
-          onVote={handleVote}
-          pollIsOpen={votePoll?.isOpen}
-          results={pollResults}
-          selectedOptionId={selectedOptionId}
-        />
+        <div className="relative z-10">
+          <VotePanel
+            accountAddress={accountAddress}
+            canReopenPoll={votePoll ? new Date(votePoll.closesAt).getTime() > Date.now() : false}
+            errorMessage={error ?? pollResultsError}
+            hasSft={Boolean(ownedSft)}
+            isAdmin={isAdmin}
+            isAdminPending={isVoteAdminPending}
+            isLoadingResults={isPollResultsLoading}
+            isSubmitting={isVoteSubmitting}
+            onAdminAction={handleVoteAdminAction}
+            onVote={handleVote}
+            pollIsOpen={votePoll?.isOpen}
+            results={pollResults}
+            selectedOptionId={selectedOptionId}
+          />
+        </div>
       </main>
     );
   }

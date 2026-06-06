@@ -18,6 +18,13 @@ describe("global CSS dApp Kit theme", () => {
     expect(dappKitTheme).toMatch(/--popover-foreground:\s*(?:hsl|rgb|oklch)\(/);
     expect(dappKitTheme).toMatch(/--border:\s*(?:hsl|rgb|oklch)\(/);
   });
+
+  it("keeps the dApp Kit wallet surface above page controls", () => {
+    const dappKitTheme = getRuleBody("mysten-dapp-kit-connect-button");
+
+    expect(dappKitTheme).toMatch(/position:\s*relative/);
+    expect(dappKitTheme).toMatch(/z-index:\s*122/);
+  });
 });
 
 describe("global interaction CSS", () => {

@@ -330,7 +330,10 @@ export function AppShell({
                   <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} />
                 </div>
               ) : null}
-              <div data-testid="connect-wallet-wrap" className="connect-wallet-wrap relative z-[91] max-w-full shrink overflow-hidden">
+              <div
+                data-testid="connect-wallet-wrap"
+                className="connect-wallet-wrap relative z-[121] min-w-0 max-w-full shrink overflow-visible"
+              >
                 {connectButton}
               </div>
             </>

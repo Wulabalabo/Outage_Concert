@@ -68,6 +68,16 @@ describe("ChapterMap", () => {
     expect(screen.getByTestId("chapter-3-status-light")).toHaveAttribute("data-state", "locked");
   });
 
+  it("uses the chapter vote video for the Chapter 2 thumbnail", () => {
+    render(<ChapterMap hasSft={false} onOpenChapter={vi.fn()} />);
+
+    const thumbnail = screen.getByLabelText("Chapter 2 thumbnail");
+    const video = thumbnail.querySelector("video");
+
+    expect(video).toHaveAttribute("src", "/vote.mp4");
+    expect(video).toHaveClass("object-cover", "opacity-85");
+  });
+
   it("keeps unified header with wallet on right", () => {
     render(
       <ChapterMap

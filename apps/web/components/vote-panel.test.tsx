@@ -164,7 +164,25 @@ describe("VotePanel", () => {
   it("keeps vote options readable across dashboard breakpoints", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
 
-    expect(screen.getByTestId("vote-options-grid")).toHaveClass("lg:grid-cols-2", "xl:grid-cols-3");
+    expect(screen.getByTestId("vote-options-grid")).toHaveClass("lg:grid-cols-3", "xl:grid-cols-5");
+  });
+
+  it("uses a more transparent glass panel so the vote animation remains visible", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
+
+    expect(screen.getByTestId("vote-panel-shell")).toHaveClass(
+      "bg-[linear-gradient(135deg,rgba(5,9,18,0.78),rgba(9,23,37,0.66)_52%,rgba(7,12,24,0.78))]",
+      "backdrop-blur-xl",
+    );
+  });
+
+  it("uses a compact desktop frame for one-screen vote scanning", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
+
+    expect(screen.getByTestId("vote-panel-frame")).toHaveClass("py-3", "lg:py-4");
+    expect(screen.getByTestId("vote-panel-shell")).toHaveClass("lg:p-4");
+    expect(screen.getByTestId("signal-feed")).toHaveClass("lg:col-span-2", "xl:col-span-2");
+    expect(screen.getAllByTestId("vote-option-card")[0]).toHaveClass("min-h-[16rem]", "p-3");
   });
 
   it("uses visible focus rings on vote action buttons", () => {
