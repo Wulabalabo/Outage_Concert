@@ -12,10 +12,19 @@ describe("chapter vote poll config", () => {
 
     expect(CHAPTER_2_POLL_ID).toBe("chapter-2-next-signal");
     expect(poll.id).toBe(CHAPTER_2_POLL_ID);
-    expect(poll.title).toBe("第二章：下一次信号投票");
-    expect(poll.subtitle).toBe("所有人都可以投票，持有者的信号会被放大。");
-    expect(poll.disclaimer).toBe("胜出的选项会指导下一次实验，不构成任何财务承诺。");
-    expect(poll.options[0]?.title).toBe("为 100,000 美元流动性求援");
+    expect(poll.title).toBe("第二章：脑洞投票");
+    expect(poll.subtitle).toBe("拥有船票的人，脑洞是其他人的 100 倍。");
+    expect(poll.disclaimer).toBe("投票结果只决定下一场荒诞实验怎么继续，不构成任何承诺。");
+    expect(poll.options.map((option) => option.title)).toEqual([
+      "跪求流动性",
+      "请梁静茹唱《如果》",
+      "给船票持有者空投",
+      "burn 掉 SFT，结束闹剧",
+      "你是开发你说了算",
+    ]);
+    expect(poll.options[0]?.joke).toContain("春熙路裸奔");
+    expect(poll.options[2]?.joke).toContain("不可能有一点点愧疚");
+    expect(poll.options[4]?.joke).toBe("民主投票太累了，不如把方向盘交还给开发者。反正真出事的时候，也是开发者先被骂。");
     expect(poll.options.map((option) => option.id)).toEqual([
       "beg_for_liquidity",
       "justin_bieber_concert",

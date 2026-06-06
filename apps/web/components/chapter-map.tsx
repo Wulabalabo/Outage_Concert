@@ -62,6 +62,25 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
   );
 }
 
+function ChapterMapRiskNotice() {
+  return (
+    <section
+      className="md:col-span-3 rounded-lg border border-[#adc7ff]/18 bg-black/50 px-4 py-3 shadow-[0_18px_54px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:px-5"
+      data-testid="chapter-map-risk-notice"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
+        <p className="shrink-0 font-mono text-[11px] font-bold tracking-[0.14em] text-[#14d1ff]">风险提示</p>
+        <div className="max-w-4xl space-y-1 text-xs leading-5 text-[#c1c6d6] sm:text-right">
+          <p>没有项目方，只有一个开发者。这里所有内容都是开发者的脑洞，不构成任何金融或投资建议。</p>
+          <p className="text-[#8f9eb4]">
+            没有路线图承诺，没有收益预期，也没有人替你的钱包负责。所有内容都是脑洞，认真你就输了。
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }: ChapterMapProps) {
   return (
     <main className="relative isolate h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
@@ -82,14 +101,14 @@ export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }
           >
             <ChapterThumbnail label="Chapter 1 thumbnail" tone="concert" />
             <div className={moduleBodyClass}>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#adc7ff]">Chapter 01</p>
-              <h2 className="mt-3 text-2xl font-bold">The Outage Concert</h2>
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#adc7ff]">第一章</p>
+              <h2 className="mt-3 text-2xl font-bold">停机演唱会</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
-                The first signal. Mint the SFT and enter the incident log.
+                先领一张船票，再进入这场开发者脑洞事故的现场记录。
               </p>
               <div className="mt-auto flex items-center justify-between gap-3 pt-6">
                 <span className="inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#e1e2eb]">
-                  {hasSft ? "Completed" : "Mint Available"}
+                  {hasSft ? "已完成" : "可领取船票"}
                 </span>
                 <span
                   className="control-room-status-light"
@@ -108,13 +127,13 @@ export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }
             <ChapterThumbnail label="Chapter 2 thumbnail" tone="vote" />
             <div className={moduleBodyClass}>
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Chapter 02</p>
-              <h2 className="mt-3 text-2xl font-bold">Signal Vote</h2>
+              <h2 className="mt-3 text-2xl font-bold">脑洞投票</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
-                Choose the next incident direction. Public wallets count 1x; SFT holders transmit at 100x.
+                选一个离谱方向。普通钱包 1x，船票持有者的脑洞按 100x 计算。
               </p>
               <div className="mt-auto flex items-center justify-between gap-3 pt-6">
                 <span className="inline-flex rounded-md border border-[#14d1ff]/35 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#14d1ff]">
-                  Live Vote
+                  投票中
                 </span>
                 <span className="control-room-status-light" data-state="live" data-testid="chapter-2-status-light" />
               </div>
@@ -137,6 +156,8 @@ export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }
               </div>
             </div>
           </article>
+
+          <ChapterMapRiskNotice />
         </section>
       </div>
     </main>

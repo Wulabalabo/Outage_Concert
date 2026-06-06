@@ -391,14 +391,16 @@ export function AppShell({
           ) : null}
 
           {!isConcertStarted ? (
-            <div className="absolute inset-0 z-[70] grid place-items-center px-6">
-              <button
-                className="rounded-2xl border border-[#adc7ff]/35 bg-[#1976ff]/95 px-8 py-5 font-mono text-base font-bold uppercase tracking-[0.16em] text-white shadow-[0_24px_70px_rgba(25,118,255,0.36)] backdrop-blur-xl transition hover:bg-[#1976ff] sm:px-12 sm:py-6 sm:text-lg"
-                onClick={() => void startConcert()}
-                type="button"
-              >
-                Start Concert
-              </button>
+            <div className="absolute inset-0 z-[70] grid place-items-center px-5">
+              <div className="flex w-full max-w-2xl flex-col items-center gap-5" data-testid="homepage-start-panel">
+                <button
+                  className="rounded-xl border border-[#adc7ff]/35 bg-[#1976ff]/95 px-8 py-5 font-mono text-base font-bold tracking-normal text-white shadow-[0_24px_70px_rgba(25,118,255,0.36)] backdrop-blur-xl transition hover:bg-[#1976ff] sm:px-12 sm:py-6 sm:text-lg"
+                  onClick={() => void startConcert()}
+                  type="button"
+                >
+                  开始演唱会
+                </button>
+              </div>
             </div>
           ) : null}
 

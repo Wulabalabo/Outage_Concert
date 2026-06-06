@@ -141,7 +141,7 @@ function DappSurface() {
   const [selectedOptionId, setSelectedOptionId] = useState<PollOptionId | null>(null);
   const chapterMenuActions = (
     <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
-      Chapters
+      章节
     </button>
   );
 
@@ -436,7 +436,7 @@ function DappSurface() {
   const handleVote = useCallback(
     async (optionId: PollOptionId) => {
       if (!accountAddress) {
-        setError("Connect wallet to vote.");
+        setError("请先连接钱包再投票。");
         return;
       }
 
@@ -470,7 +470,7 @@ function DappSurface() {
   const handleVoteAdminAction = useCallback(
     async (action: PollAdminAction) => {
       if (!accountAddress) {
-        setError("Connect wallet to control voting.");
+        setError("请先连接钱包再控制投票。");
         return;
       }
 
@@ -524,7 +524,7 @@ function DappSurface() {
         <ChapterPageHeader
           leftSlot={chapterMenuActions}
           rightSlot={<ConnectButton />}
-          title="Chapter 02 / Signal Vote"
+          title="第二章 / 脑洞投票"
         />
         <div className="relative z-10">
           <VotePanel
@@ -570,7 +570,7 @@ function DappSurface() {
       menuActions={chapterMenuActions}
       onMobileMintClose={() => setIsMintSheetOpen(false)}
       onMobileMintOpen={() => setIsMintSheetOpen(true)}
-      title="Chapter 01 / The Outage Concert"
+      title="第一章 / 停机演唱会"
       visual={(isConcertStarted) => <LoopPreview isActive={isConcertStarted} />}
     >
       <div className="space-y-4">

@@ -43,34 +43,34 @@ function getSignalState({
 }): SignalState {
   if (!isOpen) {
     return {
-      actionLabel: "Poll closed",
-      badgeLabel: "Poll Closed",
-      buttonLabel: "Poll Closed",
-      disabledReason: "Poll closed",
+      actionLabel: "投票已关闭",
+      badgeLabel: "投票已关闭",
+      buttonLabel: "投票已关闭",
+      disabledReason: "投票已关闭",
     };
   }
 
   if (!accountAddress) {
     return {
-      actionLabel: "Connect wallet to vote",
-      badgeLabel: "Wallet Disconnected",
-      buttonLabel: "Connect Wallet",
-      disabledReason: "Connect wallet to vote",
+      actionLabel: "连接钱包后投票",
+      badgeLabel: "钱包未连接",
+      buttonLabel: "连接钱包",
+      disabledReason: "连接钱包后投票",
     };
   }
 
   if (hasSft) {
     return {
-      actionLabel: "Transmit 100x signal",
-      badgeLabel: "100x Holder Amplifier",
-      buttonLabel: "Transmit 100x",
+      actionLabel: "投出 100 倍脑洞",
+      badgeLabel: "船票脑洞 100x",
+      buttonLabel: "投 100x",
     };
   }
 
   return {
-    actionLabel: "Transmit 1x signal",
-    badgeLabel: "1x Public Signal",
-    buttonLabel: "Transmit 1x",
+    actionLabel: "投出 1 倍脑洞",
+    badgeLabel: "普通脑洞 1x",
+    buttonLabel: "投 1x",
   };
 }
 
@@ -123,7 +123,7 @@ export function VotePanel({
   const signalState = getSignalState({ accountAddress, hasSft, isOpen: poll.isOpen });
   const optionResults = poll.options.map((option) => getOptionResult(results, option.id));
   const weightedSignal = isLoadingResults ? "-" : formatCount(results?.totalWeightedVotes);
-  const rawWallets = isLoadingResults ? "-" : formatCount(results?.totalRawVotes, " wallets");
+  const rawWallets = isLoadingResults ? "-" : formatCount(results?.totalRawVotes, " 个钱包");
   const holderPublic = isLoadingResults
     ? "-"
     : `${formatCount(results?.totalHolderVotes)} / ${formatCount(results?.totalPublicVotes)}`;
@@ -140,7 +140,7 @@ export function VotePanel({
       >
         <div className="flex flex-col gap-3 border-b border-white/10 pb-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">Chapter 02 / Signal Vote</p>
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">第二章 / 脑洞投票</p>
             <h2 className="mt-1 font-display text-xl font-bold leading-tight tracking-normal sm:text-2xl" id="chapter-vote-title">
               {poll.title}
             </h2>
@@ -169,14 +169,14 @@ export function VotePanel({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#adc7ff]">
-                  Admin Vote Control
+                  开发者投票控制
                 </p>
                 <p className="mt-1 text-xs text-[#c1c6d6]">
                   {poll.isOpen
-                    ? "Close voting immediately while preserving current results."
+                    ? "现在就关掉投票，当前结果会保留下来。"
                     : canReopenPoll
-                      ? "Reopen voting before the static deadline."
-                      : "The static deadline has passed; voting cannot be reopened."}
+                      ? "截止时间还没到，开发者可以重新开票。"
+                      : "截止时间已经过了，不能重新开票。"}
                 </p>
               </div>
               <button
@@ -185,7 +185,7 @@ export function VotePanel({
                 onClick={() => onAdminAction(poll.isOpen ? "close" : "reopen")}
                 type="button"
               >
-                {isAdminPending ? "Updating" : poll.isOpen ? "Close Vote" : "Reopen Vote"}
+                {isAdminPending ? "更新中" : poll.isOpen ? "关闭投票" : "重新开票"}
               </button>
             </div>
           </div>
@@ -196,42 +196,42 @@ export function VotePanel({
             className="rounded-lg border border-white/10 bg-black/20 p-3 font-mono text-[10px] uppercase tracking-[0.1em] text-[#adc7ff] lg:col-span-2 xl:col-span-2"
             data-testid="signal-feed"
           >
-            <p className="mb-2 text-[11px] font-bold text-[#e1e2eb]">Signal Feed</p>
+            <p className="mb-2 text-[11px] font-bold text-[#e1e2eb]">投票状态</p>
             <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
               <div className="flex items-center justify-between gap-4">
-                <dt>Poll State</dt>
-                <dd className="font-bold text-[#e1e2eb]">{poll.isOpen ? "Open" : "Closed"}</dd>
+                <dt>当前状态</dt>
+                <dd className="font-bold text-[#e1e2eb]">{poll.isOpen ? "进行中" : "已关闭"}</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt>Vote Rule</dt>
-                <dd className="font-bold text-[#e1e2eb]">Latest Vote Wins</dd>
+                <dt>计票规则</dt>
+                <dd className="font-bold text-[#e1e2eb]">最后一票生效</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt>Public Wallet</dt>
+                <dt>普通钱包</dt>
                 <dd className="font-bold text-[#e1e2eb]">1x</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt>SFT Holder</dt>
+                <dt>船票持有者</dt>
                 <dd className="font-bold text-[#e1e2eb]">100x</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt>Results</dt>
-                <dd className="font-bold text-[#e1e2eb]">{isLoadingResults ? "Syncing" : "Live Sync"}</dd>
+                <dt>结果同步</dt>
+                <dd className="font-bold text-[#e1e2eb]">{isLoadingResults ? "同步中" : "实时同步"}</dd>
               </div>
             </dl>
           </aside>
 
           <div className="grid gap-3 sm:grid-cols-3 lg:col-span-3 xl:col-span-3" data-testid="vote-dashboard-metrics">
             <div className="rounded-lg border border-[#14d1ff]/25 bg-[#06131d]/80 px-3 py-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#14d1ff]">Weighted Signal</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#14d1ff]">脑洞权重</p>
               <p className="mt-1 text-2xl font-bold">{weightedSignal}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.055] px-3 py-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#adc7ff]">Raw Wallets</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#adc7ff]">参与钱包</p>
               <p className="mt-1 text-xl font-bold">{rawWallets}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.055] px-3 py-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#adc7ff]">Holder / Public</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#adc7ff]">船票 / 普通</p>
               <p className="mt-1 text-xl font-bold">{holderPublic}</p>
             </div>
           </div>
@@ -264,10 +264,10 @@ export function VotePanel({
                   </p>
                   <div className="space-y-1.5 rounded-md border border-white/10 bg-black/20 px-2 py-2 font-mono text-[10px] uppercase leading-4 tracking-[0.06em] text-[#e1e2eb]">
                     <p>
-                      {formatCount(optionResult.weightedVoteCount)} weighted / {formatCount(optionResult.rawVoteCount)} raw
+                      {formatCount(optionResult.weightedVoteCount)} 权重 / {formatCount(optionResult.rawVoteCount)} 票
                     </p>
                     <p className="text-[#adc7ff]">
-                      {formatCount(optionResult.holderVoteCount)} holder / {formatCount(optionResult.publicVoteCount)} public
+                      {formatCount(optionResult.holderVoteCount)} 船票 / {formatCount(optionResult.publicVoteCount)} 普通
                     </p>
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
                       <span
@@ -287,7 +287,7 @@ export function VotePanel({
                   title={`${actionLabel}: ${option.title}`}
                   type="button"
                 >
-                  {isSubmitting ? "Transmitting" : signalState.buttonLabel}
+                  {isSubmitting ? "提交中" : signalState.buttonLabel}
                 </button>
               </article>
             );

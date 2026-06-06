@@ -93,12 +93,31 @@ describe("AppShell", () => {
     renderShell();
 
     expect(screen.getByTestId("lyrics-reserve")).toHaveClass("h-20", "lg:h-24");
+    expect(screen.queryByTestId("homepage-risk-disclaimer")).not.toBeInTheDocument();
+  });
+
+  it("keeps the start overlay focused on starting the concert", () => {
+    renderShell();
+
+    expect(screen.getByTestId("homepage-start-panel")).toContainElement(
+      screen.getByRole("button", { name: "开始演唱会" }),
+    );
+    expect(screen.queryByTestId("homepage-risk-notice")).not.toBeInTheDocument();
+  });
+
+  it("removes the start panel after the concert starts", async () => {
+    renderShell();
+
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
+
+    await waitFor(() => expect(screen.queryByTestId("homepage-start-panel")).not.toBeInTheDocument());
+    expect(screen.getByTestId("current-lyric")).toBeInTheDocument();
   });
 
   it("loads LRC lyrics and reveals the current lyric progressively", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const audio = document.querySelector("audio");
     expect(audio).not.toBeNull();
@@ -118,7 +137,7 @@ describe("AppShell", () => {
   it("styles the lyric line as a larger raised caption with looser spacing", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const lyric = await screen.findByTestId("current-lyric");
 
@@ -129,7 +148,7 @@ describe("AppShell", () => {
   it("slides the previous lyric left when the next lyric starts", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const audio = document.querySelector("audio");
     expect(audio).not.toBeNull();
@@ -153,19 +172,19 @@ describe("AppShell", () => {
     expect(audio).toHaveAttribute("src", "/bg.mp3");
     expect(audio).not.toHaveAttribute("autoplay");
     expect(window.HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Start Concert" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "开始演唱会" })).toBeInTheDocument();
     expect(screen.queryByText("Mint controls")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mute background song" })).not.toBeInTheDocument();
     expect(screen.getAllByTestId("visual")[0]).toHaveAttribute("data-started", "false");
   });
 
-  it("starts media and reveals mint controls after Start Concert", async () => {
+  it("starts media and reveals mint controls after the concert starts", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("button", { name: "Start Concert" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "开始演唱会" })).not.toBeInTheDocument();
     expect(screen.getByText("Mint controls")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restart background song" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pause background song" })).toBeInTheDocument();
@@ -176,7 +195,7 @@ describe("AppShell", () => {
   it("pauses and resumes audio and the visual stage from header controls", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: "Pause background song" }));
@@ -195,7 +214,7 @@ describe("AppShell", () => {
   it("restarts audio playback from the beginning", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
     await waitFor(() => expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
 
     const audio = document.querySelector("audio");
@@ -212,7 +231,7 @@ describe("AppShell", () => {
   it("uses a speaker control for muting without sitting flush against wallet controls", async () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const speakerButton = await screen.findByRole("button", { name: "Mute background song" });
 
@@ -232,7 +251,7 @@ describe("AppShell", () => {
       onMobileMintClose,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Mint Panel" });
     const closeButton = screen.getByRole("button", { name: "Close mint panel" });
@@ -261,7 +280,7 @@ describe("AppShell", () => {
       <button type="button">Confirm Mint</button>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Mint Panel" });
     const closeButton = screen.getByRole("button", { name: "Close mint panel" });
@@ -280,7 +299,7 @@ describe("AppShell", () => {
     const { container } = renderShell();
 
     expect(screen.getAllByTestId("visual")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
     expect(screen.getByText("Mint controls")).toBeInTheDocument();
     expect(screen.getByTestId("desktop-panel-frame")).toHaveClass("overflow-visible", "p-7");
     expect(container.innerHTML).not.toContain("rgba(0,0,0,0.88)");
@@ -289,7 +308,7 @@ describe("AppShell", () => {
   it("places optional desktop controls on the left side of the video stage", () => {
     renderShell();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始演唱会" }));
 
     expect(screen.getByText("Admin controls")).toBeInTheDocument();
     expect(screen.getByTestId("desktop-left-panel-frame")).toHaveClass("justify-start", "pl-4", "xl:pl-7");

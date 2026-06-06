@@ -115,7 +115,10 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    expect(screen.getByRole("button", { name: /Start Concert/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "开始演唱会" })).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("第一章 / 停机演唱会");
+    expect(screen.queryByTestId("homepage-risk-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("lyrics-reserve")).not.toHaveTextContent("没有项目方");
   });
 
   it("shows Outage Control Console for returning visitors", async () => {
@@ -125,13 +128,14 @@ describe("DappExperience", () => {
     render(<DappExperience />);
 
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-map-risk-notice")).toHaveTextContent("没有项目方，只有一个开发者");
   });
 
   it("keeps the first render stable before reading returning visitor state", async () => {
     window.localStorage.setItem("outage_chronicles_has_visited", "1");
     const { default: DappExperience } = await import("./dapp-experience");
 
-    expect(renderToString(<DappExperience />)).toContain("Start Concert");
+    expect(renderToString(<DappExperience />)).toContain("开始演唱会");
 
     render(<DappExperience />);
 
@@ -144,11 +148,11 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /脑洞投票/i }));
 
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" }));
+    fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" }));
 
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
@@ -159,12 +163,12 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /脑洞投票/i }));
 
     expect(screen.getByRole("main")).toHaveClass("h-dvh", "overflow-x-hidden", "overflow-y-auto");
-    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" })).toBeInTheDocument();
     expect(within(screen.getByTestId("chapter-page-header")).getByTestId("chapter-page-title")).toHaveTextContent(
-      "Chapter 02 / Signal Vote",
+      "第二章 / 脑洞投票",
     );
     expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
@@ -175,7 +179,7 @@ describe("DappExperience", () => {
 
     const { container } = render(<DappExperience />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /脑洞投票/i }));
 
     const background = container.querySelector('[data-testid="vote-page-background"]');
     const video = background?.querySelector("video");
@@ -191,6 +195,6 @@ describe("DappExperience", () => {
 
     render(<DappExperience />);
 
-    expect(within(screen.getByTestId("header-menu")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("header-menu")).getByRole("button", { name: "章节" })).toBeInTheDocument();
   });
 });

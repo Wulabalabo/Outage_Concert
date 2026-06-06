@@ -9,23 +9,23 @@ import { VotePanel } from "./vote-panel";
 const { mockPoll } = vi.hoisted(() => ({
   mockPoll: {
     id: "chapter-2-next-signal",
-    title: "Chapter 2: Next Signal Vote",
-    subtitle: "Everyone can vote. Holders vote louder.",
-    disclaimer: "The winning option guides the next experiment, not a financial promise.",
+    title: "第二章：脑洞投票",
+    subtitle: "拥有船票的人，脑洞是其他人的 100 倍。",
+    disclaimer: "投票结果只决定下一场荒诞实验怎么继续，不构成任何承诺。",
     closesAt: "2026-06-08T00:00:00.000Z",
     isOpen: true,
     options: [
       {
         id: "beg_for_liquidity",
-        title: "Beg for $100,000 Liquidity",
-        joke: "The developer sings outside a VC office until a pool appears.",
-        signal: "Token, liquidity, and market narrative.",
+        title: "跪求流动性",
+        joke: "开发者去春熙路裸奔，靠流量变现凑第一桶金，再去赌场试图翻倍。要是真活着回来，就给大家发币加池子。",
+        signal: "发币、加池子、赌场回血计划。",
       },
       {
         id: "justin_bieber_concert",
-        title: "Invite Justin Bieber",
-        joke: "If the budget fails, his on-chain shadow performs a 404-minute set.",
-        signal: "Concert, livestream, music, and content-event direction.",
+        title: "请梁静茹唱《如果》",
+        joke: "开发者先去借钱，再去写邮件，再去做梦。如果梁静茹真的愿意唱《如果》，那这个项目就算没救，也至少有了主题曲。",
+        signal: "主题曲、情绪价值、如果式续命。",
       },
     ],
   },
@@ -72,24 +72,24 @@ describe("VotePanel", () => {
   it("renders the dashboard header and connected public signal overview", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
 
-    expect(screen.getByText("Chapter 02 / Signal Vote")).toBeInTheDocument();
-    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("1x Public Signal");
+    expect(screen.getByText("第二章 / 脑洞投票")).toBeInTheDocument();
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("普通脑洞 1x");
 
     const metrics = screen.getByTestId("vote-dashboard-metrics");
-    expect(within(metrics).getByText("Weighted Signal")).toBeInTheDocument();
-    expect(within(metrics).getByText("Raw Wallets")).toBeInTheDocument();
-    expect(within(metrics).getByText("Holder / Public")).toBeInTheDocument();
+    expect(within(metrics).getByText("脑洞权重")).toBeInTheDocument();
+    expect(within(metrics).getByText("参与钱包")).toBeInTheDocument();
+    expect(within(metrics).getByText("船票 / 普通")).toBeInTheDocument();
 
     const feed = screen.getByTestId("signal-feed");
-    expect(within(feed).getByText("Latest Vote Wins")).toBeInTheDocument();
-    expect(within(feed).getByText("SFT Holder")).toBeInTheDocument();
+    expect(within(feed).getByText("最后一票生效")).toBeInTheDocument();
+    expect(within(feed).getByText("船票持有者")).toBeInTheDocument();
   });
 
   it("shows disconnected state and disables vote actions behind wallet connection", () => {
     render(<VotePanel {...defaultProps} />);
 
-    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("Wallet Disconnected");
-    for (const button of screen.getAllByRole("button", { name: /^Connect wallet to vote:/ })) {
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("钱包未连接");
+    for (const button of screen.getAllByRole("button", { name: /^连接钱包后投票:/ })) {
       expect(button).toBeDisabled();
     }
   });
@@ -97,23 +97,23 @@ describe("VotePanel", () => {
   it("shows connected public state with 1x signal actions", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
 
-    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("1x Public Signal");
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("普通脑洞 1x");
     expect(
       screen.getByRole("button", {
-        name: "Transmit 1x signal: Beg for $100,000 Liquidity",
+        name: "投出 1 倍脑洞: 跪求流动性",
       }),
-    ).toHaveTextContent("Transmit 1x");
+    ).toHaveTextContent("投 1x");
   });
 
   it("shows holder state with 100x amplifier actions", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
 
-    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("100x Holder Amplifier");
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("船票脑洞 100x");
     expect(
       screen.getByRole("button", {
-        name: "Transmit 100x signal: Invite Justin Bieber",
+        name: "投出 100 倍脑洞: 请梁静茹唱《如果》",
       }),
-    ).toHaveTextContent("Transmit 100x");
+    ).toHaveTextContent("投 100x");
   });
 
   it("shows closed state and labels all vote actions as closed", () => {
@@ -121,8 +121,8 @@ describe("VotePanel", () => {
 
     render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft />);
 
-    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("Poll Closed");
-    for (const button of screen.getAllByRole("button", { name: /^Poll closed:/ })) {
+    expect(screen.getByTestId("signal-strength-badge")).toHaveTextContent("投票已关闭");
+    for (const button of screen.getAllByRole("button", { name: /^投票已关闭:/ })) {
       expect(button).toBeDisabled();
     }
   });
@@ -131,9 +131,9 @@ describe("VotePanel", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft results={pollResults} />);
 
     expect(screen.getByText("102")).toBeInTheDocument();
-    expect(screen.getByText("3 wallets")).toBeInTheDocument();
-    expect(screen.getByText("101 weighted / 2 raw")).toBeInTheDocument();
-    expect(screen.getByText("1 holder / 1 public")).toBeInTheDocument();
+    expect(screen.getByText("3 个钱包")).toBeInTheDocument();
+    expect(screen.getByText("101 权重 / 2 票")).toBeInTheDocument();
+    expect(screen.getByText("1 船票 / 1 普通")).toBeInTheDocument();
     expect(screen.getByTestId("signal-bar-beg_for_liquidity")).toHaveStyle({ width: "100%" });
     expect(screen.getByTestId("signal-bar-beg_for_liquidity")).toHaveClass("bg-[linear-gradient(90deg,#14d1ff,#237bff)]");
     expect(screen.getByTestId("signal-bar-justin_bieber_concert")).toHaveStyle({ width: "6%" });
@@ -142,7 +142,7 @@ describe("VotePanel", () => {
   it("marks the selected option article as current with the signal border", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xholder" hasSft selectedOptionId="beg_for_liquidity" />);
 
-    const selectedOption = screen.getByText("Beg for $100,000 Liquidity").closest("article");
+    const selectedOption = screen.getByText("跪求流动性").closest("article");
     expect(selectedOption).toHaveAttribute("aria-current", "true");
     expect(selectedOption).toHaveClass("border-[#14d1ff]");
   });
@@ -157,7 +157,7 @@ describe("VotePanel", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xpublic" isLoadingResults />);
 
     const metrics = screen.getByTestId("vote-dashboard-metrics");
-    expect(within(metrics).getByText("Weighted Signal")).toBeInTheDocument();
+    expect(within(metrics).getByText("脑洞权重")).toBeInTheDocument();
     expect(within(metrics).getAllByText("-")).toHaveLength(3);
   });
 
@@ -190,7 +190,7 @@ describe("VotePanel", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Transmit 100x signal: Beg for $100,000 Liquidity",
+        name: "投出 100 倍脑洞: 跪求流动性",
       }),
     ).toHaveClass("focus-visible:ring-2", "focus-visible:ring-[#14d1ff]");
   });
@@ -207,8 +207,8 @@ describe("VotePanel", () => {
       />,
     );
 
-    expect(screen.getByText("Admin Vote Control")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close Vote" }));
+    expect(screen.getByText("开发者投票控制")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "关闭投票" }));
 
     expect(onAdminAction).toHaveBeenCalledWith("close");
   });
@@ -227,7 +227,7 @@ describe("VotePanel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Reopen Vote" }));
+    fireEvent.click(screen.getByRole("button", { name: "重新开票" }));
 
     expect(onAdminAction).toHaveBeenCalledWith("reopen");
   });
@@ -235,7 +235,7 @@ describe("VotePanel", () => {
   it("does not render admin controls for public wallets", () => {
     render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
 
-    expect(screen.queryByText("Admin Vote Control")).not.toBeInTheDocument();
+    expect(screen.queryByText("开发者投票控制")).not.toBeInTheDocument();
   });
 });
 

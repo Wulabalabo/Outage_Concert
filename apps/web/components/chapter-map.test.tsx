@@ -41,20 +41,23 @@ describe("ChapterMap", () => {
     render(<ChapterMap hasSft onOpenChapter={vi.fn()} />);
 
     expect(screen.getByText("Outage Control Console")).toBeInTheDocument();
-    expect(screen.getByText("Chapter 01")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("第一章")).toBeInTheDocument();
+    expect(screen.getByText("停机演唱会")).toBeInTheDocument();
+    expect(screen.getByText("已完成")).toBeInTheDocument();
     expect(screen.getByTestId("chapter-1-status-light")).toHaveAttribute("data-state", "complete");
     expect(screen.getByText("Chapter 02")).toBeInTheDocument();
-    expect(screen.getByText("Live Vote")).toBeInTheDocument();
+    expect(screen.getByText("投票中")).toBeInTheDocument();
     expect(screen.getByText("Chapter 03")).toBeInTheDocument();
     expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-map-risk-notice")).toHaveTextContent("没有项目方，只有一个开发者");
+    expect(screen.getByTestId("chapter-map-risk-notice")).toHaveTextContent("不构成任何金融或投资建议");
   });
 
   it("shows Chapter 1 mint state when wallet has not minted", () => {
     render(<ChapterMap hasSft={false} onOpenChapter={vi.fn()} />);
 
-    expect(screen.getByText("Mint Available")).toBeInTheDocument();
-    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+    expect(screen.getByText("可领取船票")).toBeInTheDocument();
+    expect(screen.queryByText("已完成")).not.toBeInTheDocument();
     expect(screen.getByTestId("chapter-1-status-light")).toHaveAttribute("data-state", "live");
   });
 
@@ -83,7 +86,7 @@ describe("ChapterMap", () => {
       <ChapterMap
         connectButton={<button type="button">Connect</button>}
         hasSft={false}
-        menuActions={<button type="button">Chapters</button>}
+        menuActions={<button type="button">章节</button>}
         onOpenChapter={vi.fn()}
       />,
     );
@@ -92,7 +95,7 @@ describe("ChapterMap", () => {
       "grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Outage Control Console");
-    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" })).toBeInTheDocument();
     expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
@@ -100,17 +103,17 @@ describe("ChapterMap", () => {
     render(<ChapterMap connectButton={<button type="button">Connect</button>} hasSft={false} onOpenChapter={vi.fn()} />);
 
     expect(screen.getByRole("main")).toHaveClass("h-dvh", "overflow-x-hidden", "overflow-y-auto");
-    expect(screen.getByRole("button", { name: /The Outage Concert/i })).toHaveClass("motion-safe:hover:-translate-y-1");
+    expect(screen.getByRole("button", { name: /停机演唱会/i })).toHaveClass("motion-safe:hover:-translate-y-1");
   });
 
   it("routes only unlocked chapter cards", () => {
     const onOpenChapter = vi.fn();
     render(<ChapterMap hasSft={false} onOpenChapter={onOpenChapter} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /The Outage Concert/i }));
+    fireEvent.click(screen.getByRole("button", { name: /停机演唱会/i }));
     expect(onOpenChapter).toHaveBeenCalledWith("concert");
 
-    fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
+    fireEvent.click(screen.getByRole("button", { name: /脑洞投票/i }));
     expect(onOpenChapter).toHaveBeenCalledWith("vote");
 
     expect(screen.queryByRole("button", { name: /Classified Incident/i })).toBeNull();
