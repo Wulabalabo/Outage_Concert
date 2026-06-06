@@ -72,11 +72,15 @@ describe("AppShell", () => {
     expect(screen.getByTestId("app-menu-bar")).toHaveClass(
       "sticky",
       "top-0",
-      "grid-cols-1",
+    );
+    expect(screen.getByTestId("app-menu-bar-frame")).toHaveClass(
+      "max-w-[1500px]",
+      "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
       "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
     expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
     expect(screen.getByTestId("header-title")).toHaveTextContent("Outage Concert");
+    expect(screen.getByTestId("header-title-copy")).toHaveClass("w-48", "sm:w-[22rem]");
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 01 / The Outage Concert");
     expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
@@ -208,7 +212,7 @@ describe("AppShell", () => {
 
     const speakerButton = await screen.findByRole("button", { name: "Mute background song" });
 
-    expect(screen.getByTestId("header-actions")).toHaveClass("gap-6");
+    expect(screen.getByTestId("header-actions")).toHaveClass("gap-2", "sm:gap-6");
     expect(speakerButton).toHaveClass("h-11", "w-11");
     expect(speakerButton).toHaveAttribute("title", "Mute background song");
     fireEvent.click(speakerButton);

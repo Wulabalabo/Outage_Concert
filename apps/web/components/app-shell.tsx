@@ -298,7 +298,7 @@ export function AppShell({
       <div className="fixed inset-0 bg-black" />
       <audio ref={audioRef} loop preload="auto" src="/bg.mp3" />
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 pt-4 sm:px-7 lg:px-9">
+      <div className="relative z-10 flex h-full w-full flex-col">
         <AppMenuBar
           leftSlot={
             menuActions ? (
@@ -338,88 +338,90 @@ export function AppShell({
           title={title}
         />
 
-        <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
-          <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
-            <section className="absolute inset-0 z-0">{visual(isVisualActive)}</section>
-            {desktopLeftPanel ? (
-              <div className="absolute inset-y-0 left-0 z-10 w-[42%] bg-[linear-gradient(270deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
-            ) : null}
-            <div className="absolute inset-y-0 right-0 z-10 w-[42%] bg-[linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
-            {isConcertStarted ? (
-              <section className="relative z-20 grid h-full min-w-0 grid-cols-2 items-center gap-4 px-4 py-5 xl:px-7">
-                <div
-                  data-testid="desktop-left-panel-frame"
-                  className="flex h-full min-w-0 items-center justify-start overflow-visible pl-4 xl:pl-7"
-                >
-                  {desktopLeftPanel ? (
-                    <div className="max-h-full w-full max-w-[430px] overflow-y-auto px-3 py-4">{desktopLeftPanel}</div>
-                  ) : null}
-                </div>
-                <div
-                  data-testid="desktop-panel-frame"
-                  className="max-h-full w-full max-w-[484px] justify-self-end overflow-visible p-7"
-                >
-                  <div className="max-h-full overflow-y-auto px-3 py-4">{children}</div>
-                </div>
-              </section>
-            ) : null}
+        <div className="mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col px-4 sm:px-7 lg:px-9">
+          <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
+            <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
+              <section className="absolute inset-0 z-0">{visual(isVisualActive)}</section>
+              {desktopLeftPanel ? (
+                <div className="absolute inset-y-0 left-0 z-10 w-[42%] bg-[linear-gradient(270deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
+              ) : null}
+              <div className="absolute inset-y-0 right-0 z-10 w-[42%] bg-[linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.1)_46%,rgba(0,0,0,0.28)_100%)]" />
+              {isConcertStarted ? (
+                <section className="relative z-20 grid h-full min-w-0 grid-cols-2 items-center gap-4 px-4 py-5 xl:px-7">
+                  <div
+                    data-testid="desktop-left-panel-frame"
+                    className="flex h-full min-w-0 items-center justify-start overflow-visible pl-4 xl:pl-7"
+                  >
+                    {desktopLeftPanel ? (
+                      <div className="max-h-full w-full max-w-[430px] overflow-y-auto px-3 py-4">{desktopLeftPanel}</div>
+                    ) : null}
+                  </div>
+                  <div
+                    data-testid="desktop-panel-frame"
+                    className="max-h-full w-full max-w-[484px] justify-self-end overflow-visible p-7"
+                  >
+                    <div className="max-h-full overflow-y-auto px-3 py-4">{children}</div>
+                  </div>
+                </section>
+              ) : null}
+            </div>
           </div>
-        </div>
 
-        <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:hidden">
-          <section className="relative z-0 mx-auto h-[min(58dvh,560px)] w-full min-w-0 max-w-[1080px]">
-            {visual(isVisualActive)}
-          </section>
-        </div>
-
-        {isConcertStarted ? (
-          <div className="relative z-[80] shrink-0 pb-1 lg:hidden">
-            <button
-              className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#1976ff] text-lg font-bold shadow-[0_18px_44px_rgba(25,118,255,0.38)]"
-              onClick={onMobileMintOpen}
-              ref={mobileMintButtonRef}
-              type="button"
-            >
-              <Droplet className="h-6 w-6" />
-              Mint Now
-            </button>
+          <div className="grid min-h-0 flex-1 items-center gap-5 py-5 lg:hidden">
+            <section className="relative z-0 mx-auto h-[min(58dvh,560px)] w-full min-w-0 max-w-[1080px]">
+              {visual(isVisualActive)}
+            </section>
           </div>
-        ) : null}
 
-        {!isConcertStarted ? (
-          <div className="absolute inset-0 z-[70] grid place-items-center px-6">
-            <button
-              className="rounded-2xl border border-[#adc7ff]/35 bg-[#1976ff]/95 px-8 py-5 font-mono text-base font-bold uppercase tracking-[0.16em] text-white shadow-[0_24px_70px_rgba(25,118,255,0.36)] backdrop-blur-xl transition hover:bg-[#1976ff] sm:px-12 sm:py-6 sm:text-lg"
-              onClick={() => void startConcert()}
-              type="button"
-            >
-              Start Concert
-            </button>
-          </div>
-        ) : null}
-
-        <div
-          className="relative z-10 flex h-20 shrink-0 items-center justify-center border-t border-white/10 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))] px-4 lg:h-24"
-          data-testid="lyrics-reserve"
-        >
           {isConcertStarted ? (
-            <p
-              className="relative z-10 max-w-5xl -translate-y-3 text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.82)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
-              data-testid="current-lyric"
-            >
-              {lyricFrame.revealedText ? <LyricGlyphLine text={lyricFrame.revealedText} /> : "\u00a0"}
-            </p>
+            <div className="relative z-[80] shrink-0 pb-1 lg:hidden">
+              <button
+                className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#1976ff] text-lg font-bold shadow-[0_18px_44px_rgba(25,118,255,0.38)]"
+                onClick={onMobileMintOpen}
+                ref={mobileMintButtonRef}
+                type="button"
+              >
+                <Droplet className="h-6 w-6" />
+                Mint Now
+              </button>
+            </div>
           ) : null}
-          {isConcertStarted && previousLyric ? (
-            <p
-              className="pointer-events-none absolute z-0 max-w-5xl -translate-y-3 animate-[lyric-slide-left_520ms_ease-out_forwards] text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white/58 drop-shadow-[0_2px_14px_rgba(0,0,0,0.72)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
-              data-testid="previous-lyric"
-              key={previousLyric.key}
-              onAnimationEnd={() => setPreviousLyric(null)}
-            >
-              <LyricGlyphLine text={previousLyric.text} />
-            </p>
+
+          {!isConcertStarted ? (
+            <div className="absolute inset-0 z-[70] grid place-items-center px-6">
+              <button
+                className="rounded-2xl border border-[#adc7ff]/35 bg-[#1976ff]/95 px-8 py-5 font-mono text-base font-bold uppercase tracking-[0.16em] text-white shadow-[0_24px_70px_rgba(25,118,255,0.36)] backdrop-blur-xl transition hover:bg-[#1976ff] sm:px-12 sm:py-6 sm:text-lg"
+                onClick={() => void startConcert()}
+                type="button"
+              >
+                Start Concert
+              </button>
+            </div>
           ) : null}
+
+          <div
+            className="relative z-10 flex h-20 shrink-0 items-center justify-center border-t border-white/10 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))] px-4 lg:h-24"
+            data-testid="lyrics-reserve"
+          >
+            {isConcertStarted ? (
+              <p
+                className="relative z-10 max-w-5xl -translate-y-3 text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.82)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
+                data-testid="current-lyric"
+              >
+                {lyricFrame.revealedText ? <LyricGlyphLine text={lyricFrame.revealedText} /> : "\u00a0"}
+              </p>
+            ) : null}
+            {isConcertStarted && previousLyric ? (
+              <p
+                className="pointer-events-none absolute z-0 max-w-5xl -translate-y-3 animate-[lyric-slide-left_520ms_ease-out_forwards] text-center text-3xl font-semibold uppercase leading-tight tracking-[0.14em] text-white/58 drop-shadow-[0_2px_14px_rgba(0,0,0,0.72)] sm:text-4xl lg:-translate-y-5 lg:text-5xl"
+                data-testid="previous-lyric"
+                key={previousLyric.key}
+                onAnimationEnd={() => setPreviousLyric(null)}
+              >
+                <LyricGlyphLine text={previousLyric.text} />
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
 
