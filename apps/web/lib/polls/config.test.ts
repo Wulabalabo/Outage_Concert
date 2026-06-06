@@ -12,7 +12,10 @@ describe("chapter vote poll config", () => {
 
     expect(CHAPTER_2_POLL_ID).toBe("chapter-2-next-signal");
     expect(poll.id).toBe(CHAPTER_2_POLL_ID);
-    expect(poll.title).toBe("Chapter 2: Next Signal Vote");
+    expect(poll.title).toBe("第二章：下一次信号投票");
+    expect(poll.subtitle).toBe("所有人都可以投票，持有者的信号会被放大。");
+    expect(poll.disclaimer).toBe("胜出的选项会指导下一次实验，不构成任何财务承诺。");
+    expect(poll.options[0]?.title).toBe("为 100,000 美元流动性求援");
     expect(poll.options.map((option) => option.id)).toEqual([
       "beg_for_liquidity",
       "justin_bieber_concert",

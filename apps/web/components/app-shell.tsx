@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Droplet, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { AppMenuBar, HeaderIconButton } from "@/components/app-menu-bar";
 import { buildLyricGlyphs, getLyricFrame, parseLrc, type LyricFrame, type LyricLine } from "@/lib/lyrics";
 
 type AppShellProps = {
@@ -20,30 +21,6 @@ const EMPTY_LYRIC_FRAME: LyricFrame = {
   lineIndex: -1,
   revealedText: "",
 };
-
-function HeaderIconButton({
-  children,
-  label,
-  onClick,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <div className="relative z-[91] shrink-0">
-      <button
-        aria-label={label}
-        className="grid h-10 w-10 place-items-center rounded-lg border border-white/15 bg-white/10 text-[#dce9ff] shadow-[0_14px_36px_rgba(0,0,0,0.32)] backdrop-blur-xl transition hover:bg-white/16 sm:h-14 sm:w-14 sm:rounded-xl"
-        onClick={onClick}
-        title={label}
-        type="button"
-      >
-        {children}
-      </button>
-    </div>
-  );
-}
 
 function SoundButton({ isMuted, onToggleMuted }: { isMuted: boolean; onToggleMuted: () => void }) {
   return (
@@ -83,6 +60,10 @@ export function AppShell({
   visual,
 }: AppShellProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const mobileMintDialogRef = useRef<HTMLDivElement>(null);
+  const mobileMintButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMintCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const wasMobileMintOpenRef = useRef(false);
   const lyricFrameRef = useRef<LyricFrame>(EMPTY_LYRIC_FRAME);
   const [isConcertStarted, setIsConcertStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -174,6 +155,18 @@ export function AppShell({
     }
   }, [isMuted]);
 
+  useEffect(() => {
+    if (isMobileMintOpen && isConcertStarted) {
+      mobileMintCloseButtonRef.current?.focus();
+    }
+
+    if (!isMobileMintOpen && wasMobileMintOpenRef.current) {
+      mobileMintButtonRef.current?.focus();
+    }
+
+    wasMobileMintOpenRef.current = isMobileMintOpen;
+  }, [isConcertStarted, isMobileMintOpen]);
+
   const startConcert = useCallback(async () => {
     setIsConcertStarted(true);
     setIsMuted(false);
@@ -252,6 +245,50 @@ export function AppShell({
     audio.muted = nextMuted;
   }, [isMuted]);
 
+  const handleMobileMintDialogKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "Escape") {
+        onMobileMintClose();
+        return;
+      }
+
+      if (event.key !== "Tab") {
+        return;
+      }
+
+      const dialog = mobileMintDialogRef.current;
+
+      if (!dialog) {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+
+      if (focusableElements.length === 0) {
+        return;
+      }
+
+      event.preventDefault();
+
+      const activeElement = document.activeElement as HTMLElement | null;
+      const currentIndex = activeElement ? focusableElements.indexOf(activeElement) : -1;
+      const nextIndex = event.shiftKey
+        ? currentIndex <= 0
+          ? focusableElements.length - 1
+          : currentIndex - 1
+        : currentIndex === -1 || currentIndex === focusableElements.length - 1
+          ? 0
+          : currentIndex + 1;
+
+      focusableElements[nextIndex]?.focus();
+    },
+    [onMobileMintClose],
+  );
+
   const isVisualActive = isConcertStarted && isPlaybackActive;
 
   return (
@@ -260,47 +297,43 @@ export function AppShell({
       <audio ref={audioRef} loop preload="auto" src="/bg.mp3" />
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1500px] flex-col px-4 pt-4 sm:px-7 lg:px-9">
-        <header className="relative z-[90] grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-3 sm:gap-4">
-          <div className="flex min-w-0 justify-self-start" data-testid="header-left">
-            {menuActions ? (
+        <AppMenuBar
+          leftSlot={
+            menuActions ? (
               <nav aria-label="Outage Concert menu" className="flex min-w-0 items-center gap-2" data-testid="header-menu">
                 {menuActions}
               </nav>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 items-center justify-center gap-3 sm:gap-4" data-testid="header-title">
-            <span data-testid="brand-logo" className="grid h-11 w-11 shrink-0 place-items-center text-[#237bff] sm:h-14 sm:w-14">
-              <Droplet className="h-10 w-10 stroke-[2.2] sm:h-12 sm:w-12" />
-            </span>
-            <h1 className="truncate text-lg font-bold tracking-normal sm:text-4xl">Outage Concert</h1>
-          </div>
-          <div data-testid="header-actions" className="flex min-w-0 shrink-0 items-center justify-self-end gap-6">
-            {isConcertStarted ? (
-              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                <HeaderIconButton label="Restart background song" onClick={() => void restartBackgroundSong()}>
-                  <RotateCcw className="h-5 w-5 sm:h-6 sm:w-6" />
-                </HeaderIconButton>
-                <HeaderIconButton
-                  label={isPlaybackActive ? "Pause background song" : "Play background song"}
-                  onClick={() => {
-                    if (isPlaybackActive) {
-                      pauseBackgroundSong();
-                      return;
-                    }
+            ) : null
+          }
+          rightSlot={
+            <>
+              {isConcertStarted ? (
+                <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                  <HeaderIconButton label="Restart background song" onClick={() => void restartBackgroundSong()}>
+                    <RotateCcw className="h-5 w-5 sm:h-6 sm:w-6" />
+                  </HeaderIconButton>
+                  <HeaderIconButton
+                    label={isPlaybackActive ? "Pause background song" : "Play background song"}
+                    onClick={() => {
+                      if (isPlaybackActive) {
+                        pauseBackgroundSong();
+                        return;
+                      }
 
-                    void playBackgroundSong();
-                  }}
-                >
-                  {isPlaybackActive ? <Pause className="h-5 w-5 sm:h-6 sm:w-6" /> : <Play className="h-5 w-5 sm:h-6 sm:w-6" />}
-                </HeaderIconButton>
-                <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} />
+                      void playBackgroundSong();
+                    }}
+                  >
+                    {isPlaybackActive ? <Pause className="h-5 w-5 sm:h-6 sm:w-6" /> : <Play className="h-5 w-5 sm:h-6 sm:w-6" />}
+                  </HeaderIconButton>
+                  <SoundButton isMuted={isMuted} onToggleMuted={toggleMuted} />
+                </div>
+              ) : null}
+              <div data-testid="connect-wallet-wrap" className="connect-wallet-wrap relative z-[91] max-w-full shrink overflow-hidden">
+                {connectButton}
               </div>
-            ) : null}
-            <div data-testid="connect-wallet-wrap" className="connect-wallet-wrap relative z-[91] shrink-0 origin-right scale-[1.08]">
-              {connectButton}
-            </div>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">
           <div className="relative aspect-video max-h-[calc(100dvh-212px)] w-[min(100%,calc(177.7778dvh-376px))] overflow-hidden">
@@ -341,6 +374,7 @@ export function AppShell({
             <button
               className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#1976ff] text-lg font-bold shadow-[0_18px_44px_rgba(25,118,255,0.38)]"
               onClick={onMobileMintOpen}
+              ref={mobileMintButtonRef}
               type="button"
             >
               <Droplet className="h-6 w-6" />
@@ -387,20 +421,31 @@ export function AppShell({
       </div>
 
       {isMobileMintOpen && isConcertStarted ? (
-        <div className="fixed inset-0 z-30 bg-black/72 backdrop-blur-sm lg:hidden">
+        <div
+          aria-labelledby="mobile-mint-panel-title"
+          aria-modal="true"
+          className="fixed inset-0 z-30 bg-black/72 backdrop-blur-sm lg:hidden"
+          onKeyDown={handleMobileMintDialogKeyDown}
+          ref={mobileMintDialogRef}
+          role="dialog"
+        >
           <button
-            aria-label="Close mint panel"
+            aria-label="Close mint panel backdrop"
             className="absolute inset-0 h-full w-full"
             onClick={onMobileMintClose}
+            tabIndex={-1}
             type="button"
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-2xl border border-[#2c3440] bg-[#050911] p-4 shadow-[0_-28px_80px_rgba(0,0,0,0.72)]">
             <div className="mb-3 flex items-center justify-between">
-              <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#5b9cff]">Mint Panel</span>
+              <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#5b9cff]" id="mobile-mint-panel-title">
+                Mint Panel
+              </span>
               <button
                 aria-label="Close mint panel"
-                className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/5"
+                className="grid h-11 w-11 place-items-center rounded-lg border border-white/10 bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]"
                 onClick={onMobileMintClose}
+                ref={mobileMintCloseButtonRef}
                 type="button"
               >
                 <X className="h-5 w-5" />

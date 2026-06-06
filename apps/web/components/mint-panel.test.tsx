@@ -124,8 +124,46 @@ describe("MintPanel", () => {
       />,
     );
 
-    expect(container.innerHTML).toContain("animate-raft-sway");
+    expect(container.innerHTML).toContain("motion-safe:animate-raft-sway");
     expect(container.innerHTML).not.toContain("group-hover:scale");
+  });
+
+  it("uses a full-size touch target and visible focus ring for the mint action", () => {
+    render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        isMinting={false}
+        walletConnected
+        onBurn={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Mint Now" })).toHaveClass(
+      "min-h-12",
+      "focus-visible:ring-2",
+      "focus-visible:ring-[#14d1ff]",
+    );
+  });
+
+  it("announces mint errors assertively", () => {
+    render(
+      <MintPanel
+        config={openConfig}
+        deploymentReady
+        error="Wallet rejected the request."
+        isMinting={false}
+        walletConnected
+        onBurn={vi.fn()}
+        onMint={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Wallet rejected the request. Reconnect wallet and try again.")).toHaveAttribute(
+      "role",
+      "alert",
+    );
   });
 
   it("uses the compact mint card footprint", () => {

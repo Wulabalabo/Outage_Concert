@@ -1,9 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
-function renderShell(menuActions?: React.ReactNode) {
+function renderShell(
+  menuActions?: React.ReactNode,
+  props?: Partial<React.ComponentProps<typeof AppShell>>,
+  children: React.ReactNode = <div>Mint controls</div>,
+) {
   return render(
     <AppShell
       connectButton={<button type="button">Connect</button>}
@@ -17,8 +21,9 @@ function renderShell(menuActions?: React.ReactNode) {
           Video
         </div>
       )}
+      {...props}
     >
-      <div>Mint controls</div>
+      {children}
     </AppShell>,
   );
 }
@@ -46,12 +51,13 @@ describe("AppShell", () => {
     vi.unstubAllGlobals();
   });
 
-  it("uses the Outage Concert brand and larger header controls", () => {
+  it("uses the Outage Concert brand and an unscaled wallet wrapper", () => {
     renderShell();
 
     expect(screen.getByText("Outage Concert")).toBeInTheDocument();
     expect(screen.getByTestId("brand-logo")).toHaveClass("h-11", "w-11", "sm:h-14", "sm:w-14");
-    expect(screen.getByTestId("connect-wallet-wrap")).toHaveClass("scale-[1.08]");
+    expect(screen.getByTestId("connect-wallet-wrap")).toHaveClass("max-w-full");
+    expect(screen.getByTestId("connect-wallet-wrap")).not.toHaveClass("scale-[1.08]");
   });
 
   it("renders page navigation actions inside the header menu", () => {
@@ -63,6 +69,10 @@ describe("AppShell", () => {
   it("uses a three-part header with chapter navigation on the left and wallet on the right", () => {
     renderShell(<button type="button">Chapters</button>);
 
+    expect(screen.getByTestId("app-menu-bar")).toHaveClass(
+      "grid-cols-1",
+      "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
+    );
     expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
     expect(screen.getByTestId("header-title")).toHaveTextContent("Outage Concert");
     expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
@@ -196,11 +206,63 @@ describe("AppShell", () => {
     const speakerButton = await screen.findByRole("button", { name: "Mute background song" });
 
     expect(screen.getByTestId("header-actions")).toHaveClass("gap-6");
+    expect(speakerButton).toHaveClass("h-11", "w-11");
     expect(speakerButton).toHaveAttribute("title", "Mute background song");
     fireEvent.click(speakerButton);
 
     expect(screen.getByRole("button", { name: "Unmute background song" })).toBeInTheDocument();
     expect(document.querySelector("audio")).toHaveProperty("muted", true);
+  });
+
+  it("renders the mobile mint panel as a keyboard-operable dialog", async () => {
+    const onMobileMintClose = vi.fn();
+    renderShell(undefined, {
+      isMobileMintOpen: true,
+      onMobileMintClose,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Mint Panel" });
+    const closeButton = screen.getByRole("button", { name: "Close mint panel" });
+
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(closeButton).toHaveClass("h-11", "w-11");
+    expect(closeButton).toHaveFocus();
+
+    const tabEvent = createEvent.keyDown(dialog, { key: "Tab" });
+    fireEvent(dialog, tabEvent);
+
+    expect(tabEvent.defaultPrevented).toBe(true);
+    expect(closeButton).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    expect(onMobileMintClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps tab focus cycling through controls inside the mobile mint dialog", async () => {
+    renderShell(
+      undefined,
+      {
+        isMobileMintOpen: true,
+      },
+      <button type="button">Confirm Mint</button>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Concert" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Mint Panel" });
+    const closeButton = screen.getByRole("button", { name: "Close mint panel" });
+    const confirmButton = within(dialog).getByRole("button", { name: "Confirm Mint" });
+
+    expect(closeButton).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(confirmButton).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(closeButton).toHaveFocus();
   });
 
   it("keeps the desktop video stage from being hidden by a near-black overlay", () => {

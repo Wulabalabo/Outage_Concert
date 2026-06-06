@@ -40,9 +40,18 @@ body {
   color: hsl(var(--foreground));
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   overflow: hidden;
+}
+
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(25, 118, 255, 0.24);
 }
 
 button,
@@ -80,18 +89,20 @@ mysten-dapp-kit-connect-button {
 }
 
 mysten-dapp-kit-connect-button::part(trigger) {
+  max-width: min(100%, calc(100vw - 2rem));
   min-height: 56px;
   border-radius: 12px;
   padding: 0 30px;
   font-size: 20px;
   box-shadow: 0 18px 46px rgba(25, 118, 255, 0.34);
+  white-space: normal;
 }
 
 @media (max-width: 640px) {
   mysten-dapp-kit-connect-button::part(trigger) {
     min-height: 44px;
-    padding: 0 14px;
-    font-size: 15px;
+    padding: 0 12px;
+    font-size: 14px;
   }
 }
 

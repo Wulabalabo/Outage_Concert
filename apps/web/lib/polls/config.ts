@@ -27,33 +27,33 @@ export type ChapterVotePoll = {
 export const CHAPTER_2_OPTIONS: PollOption[] = [
   {
     id: "beg_for_liquidity",
-    title: "Beg for $100,000 Liquidity",
-    joke: "The developer wears a damaged suit and sings outside a VC office until a pool appears.",
-    signal: "Token, liquidity, and market narrative.",
+    title: "为 100,000 美元流动性求援",
+    joke: "开发者穿着破损西装，在 VC 办公室外唱到资金池出现。",
+    signal: "代币、流动性和市场叙事。",
   },
   {
     id: "justin_bieber_concert",
-    title: "Invite Justin Bieber",
-    joke: "If the budget fails, his on-chain shadow will perform a 404-minute acoustic set.",
-    signal: "Concert, livestream, music, and content-event direction.",
+    title: "邀请 Justin Bieber 开唱",
+    joke: "如果预算失败，他的链上影子会演出 404 分钟不插电。",
+    signal: "演唱会、直播、音乐和内容事件方向。",
   },
   {
     id: "airdrop_10000",
-    title: "Airdrop $10,000 to Every Holder",
-    joke: "The developer sells the keyboard, chair, and remaining dignity to thank holders.",
-    signal: "Rewards, holder benefits, and future airdrop expectations.",
+    title: "给每位持有者空投 10,000 美元",
+    joke: "开发者卖掉键盘、椅子和最后一点尊严来感谢持有者。",
+    signal: "奖励、持有者权益和未来空投预期。",
   },
   {
     id: "emergency_control_room",
-    title: "Build the Emergency Control Room",
-    joke: "Every holder receives red buttons, useless meters, and a professional incident dashboard.",
-    signal: "Holder console and product utility.",
+    title: "建造应急控制室",
+    joke: "每位持有者都会收到红色按钮、无用仪表和一套专业事故看板。",
+    signal: "持有者控制台和产品效用。",
   },
   {
     id: "burn_become_outage",
-    title: "Burn the SFT, Become the Outage",
-    joke: "Destroy your SFT to receive something more dangerous, more useless, and probably more expensive-looking.",
-    signal: "Burn-to-upgrade and scarce NFT progression.",
+    title: "燃烧 SFT，成为故障本身",
+    joke: "销毁你的 SFT，获得更危险、更无用、看起来也许更昂贵的东西。",
+    signal: "燃烧升级和稀缺 NFT 进阶。",
   },
 ];
 
@@ -63,9 +63,9 @@ export function getChapterVotePoll(now = new Date()): ChapterVotePoll {
 
   return {
     id: CHAPTER_2_POLL_ID,
-    title: "Chapter 2: Next Signal Vote",
-    subtitle: "Everyone can vote. Holders vote louder.",
-    disclaimer: "The winning option guides the next experiment, not a financial promise.",
+    title: "第二章：下一次信号投票",
+    subtitle: "所有人都可以投票，持有者的信号会被放大。",
+    disclaimer: "胜出的选项会指导下一次实验，不构成任何财务承诺。",
     closesAt,
     isOpen: isPollOpen({ closesAt }, now),
     options: CHAPTER_2_OPTIONS,
