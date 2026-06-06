@@ -1,9 +1,10 @@
 import { verifyPersonalMessageSignature } from "@mysten/sui/verify";
 import { NextResponse } from "next/server";
-import { CHAPTER_2_POLL_ID, getChapterVotePoll, isPollOpen } from "@/lib/polls/config";
+import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { parseVoteMessage, type VoteMessage } from "@/lib/polls/signing";
 import { getVotesDb } from "@/lib/server/d1";
 import { createServerSuiClient, walletHasOutageSft } from "@/lib/server/holder";
+import { getChapterVotePollWithAdminState } from "@/lib/server/poll-state";
 import { isDuplicateVoteError, recordVote } from "@/lib/server/vote-store";
 import { dappConfig } from "@/lib/sui/config";
 
@@ -28,9 +29,10 @@ export async function POST(request: Request, context: VoteRouteContext) {
     return NextResponse.json({ error: "Poll not found." }, { status: 404 });
   }
 
-  const poll = getChapterVotePoll();
+  const db = getVotesDb();
+  const { poll } = await getChapterVotePollWithAdminState(db, pollId);
 
-  if (!isPollOpen(poll)) {
+  if (!poll.isOpen) {
     return NextResponse.json({ error: "Poll is closed." }, { status: 409 });
   }
 
@@ -105,7 +107,7 @@ export async function POST(request: Request, context: VoteRouteContext) {
   const weight = hasSft ? 100 : 1;
 
   try {
-    await recordVote(getVotesDb(), {
+    await recordVote(db, {
       pollId,
       walletAddress,
       optionId: voteMessage.optionId,

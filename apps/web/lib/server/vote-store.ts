@@ -24,11 +24,36 @@ export type RecordVoteInput = {
   now: string;
 };
 
+export type PollAdminAction = "close" | "reopen";
+
+export type PollAdminState = {
+  closedAt: string | null;
+  isClosed: boolean;
+  reopenedAt: string | null;
+  updatedAt: string;
+  updatedBy: string;
+};
+
+export type SetPollAdminStateInput = {
+  action: PollAdminAction;
+  pollId: string;
+  walletAddress: string;
+  now: string;
+};
+
 type VoteRow = {
   wallet_address: string;
   option_id: PollOptionId;
   weight: number;
   has_sft: number;
+};
+
+type PollAdminStateRow = {
+  closed_at: string | null;
+  is_closed: number;
+  reopened_at: string | null;
+  updated_at: string;
+  updated_by: string;
 };
 
 export class DuplicateVoteError extends Error {
@@ -127,4 +152,60 @@ export async function listEffectiveVotes(db: D1DatabaseLike, pollId: string): Pr
     weight: row.weight === 100 ? 100 : 1,
     hasSft: row.has_sft === 1,
   }));
+}
+
+export async function getPollAdminState(
+  db: D1DatabaseLike,
+  pollId: string,
+): Promise<PollAdminState | null> {
+  const response = await db
+    .prepare(
+      `SELECT is_closed, closed_at, reopened_at, updated_by, updated_at
+       FROM poll_admin_state
+       WHERE poll_id = ?
+       LIMIT 1`,
+    )
+    .bind(pollId)
+    .all<PollAdminStateRow>();
+  const row = response.results?.[0];
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    closedAt: row.closed_at,
+    isClosed: row.is_closed === 1,
+    reopenedAt: row.reopened_at,
+    updatedAt: row.updated_at,
+    updatedBy: row.updated_by,
+  };
+}
+
+export async function setPollAdminState(db: D1DatabaseLike, input: SetPollAdminStateInput) {
+  const isClosed = input.action === "close";
+  const closedAt = isClosed ? input.now : null;
+  const reopenedAt = isClosed ? null : input.now;
+
+  await db
+    .prepare(
+      `INSERT INTO poll_admin_state (
+        poll_id, is_closed, closed_at, reopened_at, updated_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(poll_id) DO UPDATE SET
+        is_closed = excluded.is_closed,
+        closed_at = excluded.closed_at,
+        reopened_at = excluded.reopened_at,
+        updated_by = excluded.updated_by,
+        updated_at = excluded.updated_at`,
+    )
+    .bind(
+      input.pollId,
+      isClosed ? 1 : 0,
+      closedAt,
+      reopenedAt,
+      input.walletAddress.toLowerCase(),
+      input.now,
+    )
+    .run();
 }

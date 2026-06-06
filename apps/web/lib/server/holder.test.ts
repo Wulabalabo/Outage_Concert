@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { walletHasOutageSft } from "./holder";
+import { walletHasOutageSft, walletOwnsAdminCap } from "./holder";
 
 describe("walletHasOutageSft", () => {
   it("returns true when Sui RPC returns at least one owned SFT", async () => {
@@ -21,5 +21,38 @@ describe("walletHasOutageSft", () => {
     };
 
     await expect(walletHasOutageSft(client, "0xowner", "0xpackage")).resolves.toBe(false);
+  });
+});
+
+describe("walletOwnsAdminCap", () => {
+  it("returns true when the AdminCap object is owned by the wallet", async () => {
+    const client = {
+      getObject: vi.fn().mockResolvedValue({
+        data: {
+          owner: {
+            $kind: "AddressOwner",
+            AddressOwner: "0xAdmin",
+          },
+        },
+      }),
+    };
+
+    await expect(walletOwnsAdminCap(client, "0xadmin", "0xcap")).resolves.toBe(true);
+    expect(client.getObject).toHaveBeenCalledWith({ id: "0xcap", options: { showOwner: true } });
+  });
+
+  it("returns false when the AdminCap object is owned by another wallet", async () => {
+    const client = {
+      getObject: vi.fn().mockResolvedValue({
+        data: {
+          owner: {
+            $kind: "AddressOwner",
+            AddressOwner: "0xother",
+          },
+        },
+      }),
+    };
+
+    await expect(walletOwnsAdminCap(client, "0xadmin", "0xcap")).resolves.toBe(false);
   });
 });

@@ -206,6 +206,21 @@ describe("objectOwnedByAddress", () => {
     ).toBe(true);
   });
 
+  it("detects a Sui JSON-RPC address owner", () => {
+    expect(
+      objectOwnedByAddress(
+        {
+          data: {
+            owner: {
+              AddressOwner: "0xABC",
+            },
+          },
+        },
+        "0xabc",
+      ),
+    ).toBe(true);
+  });
+
   it("returns false for non-address owners", () => {
     expect(
       objectOwnedByAddress(

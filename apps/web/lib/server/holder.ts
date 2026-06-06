@@ -1,4 +1,5 @@
 import { SuiJsonRpcClient, getJsonRpcFullnodeUrl } from "@mysten/sui/jsonRpc";
+import { objectOwnedByAddress } from "@/lib/sui/objects";
 import type { SuiNetwork } from "@/lib/sui/config";
 
 export type SuiOwnedObjectClient = {
@@ -7,6 +8,15 @@ export type SuiOwnedObjectClient = {
     filter: { StructType: string };
     limit: number;
   }): Promise<{ data?: unknown[] }>;
+};
+
+export type SuiObjectOwnerClient = {
+  getObject(input: {
+    id: string;
+    options?: {
+      showOwner?: boolean;
+    };
+  }): Promise<unknown>;
 };
 
 export function createServerSuiClient(network: SuiNetwork) {
@@ -25,4 +35,14 @@ export async function walletHasOutageSft(
   });
 
   return (response.data ?? []).length > 0;
+}
+
+export async function walletOwnsAdminCap(
+  client: SuiObjectOwnerClient,
+  walletAddress: string,
+  adminCapId: string,
+) {
+  const response = await client.getObject({ id: adminCapId, options: { showOwner: true } });
+
+  return objectOwnedByAddress(response as Parameters<typeof objectOwnedByAddress>[0], walletAddress);
 }

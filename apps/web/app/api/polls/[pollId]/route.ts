@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { CHAPTER_2_POLL_ID, getChapterVotePoll } from "@/lib/polls/config";
+import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { aggregateVotes } from "@/lib/polls/results";
 import { getVotesDb } from "@/lib/server/d1";
+import { getChapterVotePollWithAdminState } from "@/lib/server/poll-state";
 import { listEffectiveVotes } from "@/lib/server/vote-store";
 
 type PollRouteContext = {
@@ -15,8 +16,9 @@ export async function GET(_request: Request, context: PollRouteContext) {
     return NextResponse.json({ error: "Poll not found." }, { status: 404 });
   }
 
-  const poll = getChapterVotePoll();
-  const results = aggregateVotes(await listEffectiveVotes(getVotesDb(), pollId));
+  const db = getVotesDb();
+  const { adminState, poll } = await getChapterVotePollWithAdminState(db, pollId);
+  const results = aggregateVotes(await listEffectiveVotes(db, pollId));
 
-  return NextResponse.json({ poll, results });
+  return NextResponse.json({ adminState, poll, results });
 }

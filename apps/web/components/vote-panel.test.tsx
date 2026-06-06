@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { fetchPollResults } from "@/lib/polls/client";
@@ -175,6 +175,49 @@ describe("VotePanel", () => {
         name: "Transmit 100x signal: Beg for $100,000 Liquidity",
       }),
     ).toHaveClass("focus-visible:ring-2", "focus-visible:ring-[#14d1ff]");
+  });
+
+  it("renders admin controls for closing an open poll", () => {
+    const onAdminAction = vi.fn();
+
+    render(
+      <VotePanel
+        {...defaultProps}
+        accountAddress="0xadmin"
+        isAdmin
+        onAdminAction={onAdminAction}
+      />,
+    );
+
+    expect(screen.getByText("Admin Vote Control")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close Vote" }));
+
+    expect(onAdminAction).toHaveBeenCalledWith("close");
+  });
+
+  it("renders admin controls for reopening an admin-closed poll", () => {
+    const onAdminAction = vi.fn();
+
+    render(
+      <VotePanel
+        {...defaultProps}
+        accountAddress="0xadmin"
+        canReopenPoll
+        isAdmin
+        onAdminAction={onAdminAction}
+        pollIsOpen={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reopen Vote" }));
+
+    expect(onAdminAction).toHaveBeenCalledWith("reopen");
+  });
+
+  it("does not render admin controls for public wallets", () => {
+    render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
+
+    expect(screen.queryByText("Admin Vote Control")).not.toBeInTheDocument();
   });
 });
 

@@ -45,3 +45,12 @@ CREATE INDEX IF NOT EXISTS idx_votes_poll_id ON votes (poll_id);
 CREATE INDEX IF NOT EXISTS idx_vote_events_poll_id ON vote_events (poll_id);
 CREATE INDEX IF NOT EXISTS idx_vote_events_wallet ON vote_events (poll_id, wallet_address);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vote_events_nonce ON vote_events (poll_id, wallet_address, nonce);
+
+CREATE TABLE IF NOT EXISTS poll_admin_state (
+  poll_id TEXT PRIMARY KEY,
+  is_closed INTEGER NOT NULL CHECK (is_closed IN (0, 1)),
+  closed_at TEXT,
+  reopened_at TEXT,
+  updated_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

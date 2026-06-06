@@ -209,7 +209,9 @@ export function ownsObjectId(objects: SuiObjectResponseLike[], objectId: string)
 
 export function objectOwnedByAddress(response: SuiObjectResponseLike, address: string): boolean {
   const owner = asRecord(response.object?.owner) ?? asRecord(response.data?.owner) ?? asRecord(response.owner);
+  const ownerKind = asString(owner?.$kind);
   const ownerAddress = asString(owner?.AddressOwner);
+  const isAddressOwner = ownerKind ? ownerKind === "AddressOwner" : ownerAddress !== null;
 
-  return owner?.$kind === "AddressOwner" && ownerAddress?.toLowerCase() === address.toLowerCase();
+  return isAddressOwner && ownerAddress?.toLowerCase() === address.toLowerCase();
 }

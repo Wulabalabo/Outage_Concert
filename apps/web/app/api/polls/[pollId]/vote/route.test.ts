@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     toSuiAddress: () => "0xabc",
   }),
   getVotesDb: vi.fn(() => ({ db: true })),
+  getPollAdminState: vi.fn().mockResolvedValue(null),
   recordVote: vi.fn(),
   createServerSuiClient: vi.fn(() => ({ client: true })),
   walletHasOutageSft: vi.fn().mockResolvedValue(true),
@@ -34,6 +35,7 @@ vi.mock("@/lib/server/d1", () => ({
 }));
 
 vi.mock("@/lib/server/vote-store", () => ({
+  getPollAdminState: mocks.getPollAdminState,
   isDuplicateVoteError: (error: unknown) =>
     error instanceof Error && error.name === "DuplicateVoteError",
   recordVote: mocks.recordVote,
@@ -89,6 +91,7 @@ describe("POST /api/polls/[pollId]/vote", () => {
       toSuiAddress: () => "0xabc",
     });
     mocks.walletHasOutageSft.mockResolvedValue(true);
+    mocks.getPollAdminState.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -297,6 +300,27 @@ describe("POST /api/polls/[pollId]/vote", () => {
 
   it("returns 409 when the poll is closed", async () => {
     vi.stubEnv("NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT", "2026-06-03T00:00:00.000Z");
+
+    const response = await POST(
+      createRequest({ message: createValidVoteMessage(), signature: "signature" }),
+      createContext(),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: "Poll is closed.",
+    });
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when an admin closed the poll before the static deadline", async () => {
+    mocks.getPollAdminState.mockResolvedValueOnce({
+      closedAt: "2026-06-04T00:00:00.000Z",
+      isClosed: true,
+      reopenedAt: null,
+      updatedAt: "2026-06-04T00:00:00.000Z",
+      updatedBy: "0xadmin",
+    });
 
     const response = await POST(
       createRequest({ message: createValidVoteMessage(), signature: "signature" }),

@@ -11,10 +11,10 @@ import { ChapterMap, type ChapterId } from "@/components/chapter-map";
 import { ChapterPageHeader } from "@/components/chapter-page-header";
 import { MintPanel } from "@/components/mint-panel";
 import { VotePanel } from "@/components/vote-panel";
-import { fetchPollResults, submitSignedVote } from "@/lib/polls/client";
-import { CHAPTER_2_POLL_ID, type PollOptionId } from "@/lib/polls/config";
+import { fetchPollResults, submitSignedPollAdminAction, submitSignedVote } from "@/lib/polls/client";
+import { CHAPTER_2_POLL_ID, type ChapterVotePoll, type PollOptionId } from "@/lib/polls/config";
 import type { PollResults } from "@/lib/polls/results";
-import { createVoteMessage } from "@/lib/polls/signing";
+import { createPollAdminMessage, createVoteMessage, type PollAdminAction } from "@/lib/polls/signing";
 import { dappConfig } from "@/lib/sui/config";
 import {
   findOwnedBurnPermitForSft,
@@ -112,9 +112,11 @@ function DappSurface() {
   const [error, setError] = useState<string>();
   const [activeChapter, setActiveChapter] = useState<ChapterId | "map">("concert");
   const [pollResults, setPollResults] = useState<PollResults | null>(null);
+  const [votePoll, setVotePoll] = useState<ChapterVotePoll | null>(null);
   const [isPollResultsLoading, setIsPollResultsLoading] = useState(false);
   const [pollResultsError, setPollResultsError] = useState<string>();
   const [isVoteSubmitting, setIsVoteSubmitting] = useState(false);
+  const [isVoteAdminPending, setIsVoteAdminPending] = useState(false);
   const [selectedOptionId, setSelectedOptionId] = useState<PollOptionId | null>(null);
   const chapterMenuActions = (
     <button className={appMenuButtonClass} onClick={() => setActiveChapter("map")} type="button">
@@ -140,6 +142,7 @@ function DappSurface() {
 
     try {
       const response = await fetchPollResults(CHAPTER_2_POLL_ID);
+      setVotePoll(response.poll);
       setPollResults(response.results);
     } catch (resultsError) {
       setPollResultsError(getErrorMessage(resultsError));
@@ -443,6 +446,44 @@ function DappSurface() {
     [accountAddress, dAppKit, loadPollResults],
   );
 
+  const handleVoteAdminAction = useCallback(
+    async (action: PollAdminAction) => {
+      if (!accountAddress) {
+        setError("Connect wallet to control voting.");
+        return;
+      }
+
+      setIsVoteAdminPending(true);
+      setError(undefined);
+
+      try {
+        const issuedAt = new Date();
+        const expiresAt = new Date(issuedAt.getTime() + 5 * 60_000);
+        const message = createPollAdminMessage({
+          action,
+          pollId: CHAPTER_2_POLL_ID,
+          walletAddress: accountAddress,
+          nonce: crypto.randomUUID(),
+          issuedAt: issuedAt.toISOString(),
+          expiresAt: expiresAt.toISOString(),
+        });
+        const result = await dAppKit.signPersonalMessage({ message: new TextEncoder().encode(message) });
+        await submitSignedPollAdminAction({
+          action,
+          pollId: CHAPTER_2_POLL_ID,
+          message,
+          signature: result.signature,
+        });
+        await loadPollResults();
+      } catch (adminError) {
+        setError(getErrorMessage(adminError));
+      } finally {
+        setIsVoteAdminPending(false);
+      }
+    },
+    [accountAddress, dAppKit, loadPollResults],
+  );
+
   if (activeChapter === "map") {
     return (
       <ChapterMap
@@ -464,11 +505,16 @@ function DappSurface() {
         />
         <VotePanel
           accountAddress={accountAddress}
+          canReopenPoll={votePoll ? new Date(votePoll.closesAt).getTime() > Date.now() : false}
           errorMessage={error ?? pollResultsError}
           hasSft={Boolean(ownedSft)}
+          isAdmin={isAdmin}
+          isAdminPending={isVoteAdminPending}
           isLoadingResults={isPollResultsLoading}
           isSubmitting={isVoteSubmitting}
+          onAdminAction={handleVoteAdminAction}
           onVote={handleVote}
+          pollIsOpen={votePoll?.isOpen}
           results={pollResults}
           selectedOptionId={selectedOptionId}
         />

@@ -18,6 +18,22 @@ export type VoteMessage = VoteMessageInput & {
   version: 1;
 };
 
+export type PollAdminAction = "close" | "reopen";
+
+export type PollAdminMessageInput = {
+  action: PollAdminAction;
+  pollId: string;
+  walletAddress: string;
+  nonce: string;
+  issuedAt: string;
+  expiresAt: string;
+};
+
+export type PollAdminMessage = PollAdminMessageInput & {
+  app: "Outage Chronicles";
+  version: 1;
+};
+
 export function createVoteMessage(input: VoteMessageInput) {
   return JSON.stringify({
     app: "Outage Chronicles",
@@ -30,6 +46,19 @@ export function createVoteMessage(input: VoteMessageInput) {
     issuedAt: input.issuedAt,
     expiresAt: input.expiresAt,
   } satisfies VoteMessage);
+}
+
+export function createPollAdminMessage(input: PollAdminMessageInput) {
+  return JSON.stringify({
+    app: "Outage Chronicles",
+    action: input.action,
+    version: 1,
+    pollId: input.pollId,
+    walletAddress: input.walletAddress,
+    nonce: input.nonce,
+    issuedAt: input.issuedAt,
+    expiresAt: input.expiresAt,
+  } satisfies PollAdminMessage);
 }
 
 export function parseVoteMessage(message: string, now = new Date()): VoteMessage {
@@ -92,4 +121,73 @@ export function parseVoteMessage(message: string, now = new Date()): VoteMessage
   }
 
   return value as VoteMessage;
+}
+
+function validateSignedMessageWindow(
+  value: Record<string, unknown>,
+  now: Date,
+  invalidTimestampMessage: string,
+) {
+  const issuedAt = new Date(String(value.issuedAt));
+  const expiresAt = new Date(String(value.expiresAt));
+  const nowMs = now.getTime();
+  const issuedAtMs = issuedAt.getTime();
+  const expiresAtMs = expiresAt.getTime();
+
+  if (
+    !Number.isFinite(issuedAtMs) ||
+    !Number.isFinite(expiresAtMs) ||
+    expiresAtMs <= issuedAtMs
+  ) {
+    throw new Error(invalidTimestampMessage);
+  }
+
+  if (issuedAtMs - nowMs > VOTE_MESSAGE_CLOCK_SKEW_MS) {
+    throw new Error("Vote signature issued in the future.");
+  }
+
+  if (nowMs - issuedAtMs > MAX_VOTE_MESSAGE_AGE_MS + VOTE_MESSAGE_CLOCK_SKEW_MS) {
+    throw new Error("Vote signature is too old.");
+  }
+
+  if (expiresAtMs - issuedAtMs > MAX_VOTE_MESSAGE_AGE_MS) {
+    throw new Error("Vote signature lifetime is too long.");
+  }
+
+  if (nowMs > expiresAtMs) {
+    throw new Error("Vote signature expired.");
+  }
+}
+
+export function parsePollAdminMessage(message: string, now = new Date()): PollAdminMessage {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(message);
+  } catch {
+    throw new Error("Poll admin message is not valid JSON.");
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("Poll admin message is invalid.");
+  }
+
+  const value = parsed as Record<string, unknown>;
+
+  if (
+    value.app !== "Outage Chronicles" ||
+    (value.action !== "close" && value.action !== "reopen") ||
+    value.version !== 1 ||
+    value.pollId !== CHAPTER_2_POLL_ID ||
+    typeof value.walletAddress !== "string" ||
+    typeof value.nonce !== "string" ||
+    typeof value.issuedAt !== "string" ||
+    typeof value.expiresAt !== "string"
+  ) {
+    throw new Error("Poll admin message fields are invalid.");
+  }
+
+  validateSignedMessageWindow(value, now, "Poll admin message timestamps are invalid.");
+
+  return value as PollAdminMessage;
 }

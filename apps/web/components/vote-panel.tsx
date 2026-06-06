@@ -3,15 +3,21 @@
 import { RadioTower } from "lucide-react";
 import { getChapterVotePoll, type PollOptionId } from "@/lib/polls/config";
 import type { OptionResult, PollResults } from "@/lib/polls/results";
+import type { PollAdminAction } from "@/lib/polls/signing";
 
 type VotePanelProps = {
   accountAddress?: string;
+  canReopenPoll?: boolean;
   errorMessage?: string;
   hasSft: boolean;
+  isAdmin?: boolean;
+  isAdminPending?: boolean;
   isLoadingResults?: boolean;
   isSubmitting: boolean;
+  pollIsOpen?: boolean;
   results?: PollResults | null;
   selectedOptionId: PollOptionId | null;
+  onAdminAction?: (action: PollAdminAction) => void;
   onVote: (optionId: PollOptionId) => void;
 };
 
@@ -96,15 +102,24 @@ function getOptionResult(results: PollResults | null | undefined, optionId: Poll
 
 export function VotePanel({
   accountAddress,
+  canReopenPoll = false,
   errorMessage,
   hasSft,
+  isAdmin = false,
+  isAdminPending = false,
   isLoadingResults = false,
   isSubmitting,
+  pollIsOpen,
   results,
   selectedOptionId,
+  onAdminAction,
   onVote,
 }: VotePanelProps) {
-  const poll = getChapterVotePoll();
+  const staticPoll = getChapterVotePoll();
+  const poll = {
+    ...staticPoll,
+    isOpen: pollIsOpen ?? staticPoll.isOpen,
+  };
   const signalState = getSignalState({ accountAddress, hasSft, isOpen: poll.isOpen });
   const optionResults = poll.options.map((option) => getOptionResult(results, option.id));
   const weightedSignal = isLoadingResults ? "-" : formatCount(results?.totalWeightedVotes);
@@ -140,6 +155,33 @@ export function VotePanel({
           >
             {errorMessage}
           </p>
+        ) : null}
+
+        {isAdmin && onAdminAction ? (
+          <div className="mt-4 rounded-lg border border-[#adc7ff]/25 bg-black/24 px-4 py-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#adc7ff]">
+                  Admin Vote Control
+                </p>
+                <p className="mt-1 text-xs text-[#c1c6d6]">
+                  {poll.isOpen
+                    ? "Close voting immediately while preserving current results."
+                    : canReopenPoll
+                      ? "Reopen voting before the static deadline."
+                      : "The static deadline has passed; voting cannot be reopened."}
+                </p>
+              </div>
+              <button
+                className="min-h-11 rounded-lg border border-[#adc7ff]/25 bg-[#25324a] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] disabled:cursor-not-allowed disabled:opacity-55"
+                disabled={isAdminPending || (!poll.isOpen && !canReopenPoll)}
+                onClick={() => onAdminAction(poll.isOpen ? "close" : "reopen")}
+                type="button"
+              >
+                {isAdminPending ? "Updating" : poll.isOpen ? "Close Vote" : "Reopen Vote"}
+              </button>
+            </div>
+          </div>
         ) : null}
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[18rem_1fr]">

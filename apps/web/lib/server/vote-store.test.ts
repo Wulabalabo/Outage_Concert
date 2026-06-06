@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { listEffectiveVotes, recordVote, type D1DatabaseLike, type D1StatementLike } from "./vote-store";
+import {
+  getPollAdminState,
+  listEffectiveVotes,
+  recordVote,
+  setPollAdminState,
+  type D1DatabaseLike,
+  type D1StatementLike,
+} from "./vote-store";
 
 type VoteEventRow = {
   poll_id: unknown;
@@ -22,7 +29,22 @@ type FakeStatement = D1StatementLike & {
   query: string;
 };
 
-function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Map<string, VoteRow> } {
+type PollAdminStateRow = {
+  closed_at: unknown;
+  is_closed: unknown;
+  poll_id: unknown;
+  reopened_at: unknown;
+  updated_at: unknown;
+  updated_by: unknown;
+};
+
+function createFakeD1(): {
+  adminStates: Map<string, PollAdminStateRow>;
+  db: D1DatabaseLike;
+  events: VoteEventRow[];
+  votes: Map<string, VoteRow>;
+} {
+  const adminStates = new Map<string, PollAdminStateRow>();
   const votes = new Map<string, VoteRow>();
   const events: VoteEventRow[] = [];
 
@@ -76,6 +98,18 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
       });
     }
 
+    if (statement.query.includes("INSERT INTO poll_admin_state")) {
+      const [pollId, isClosed, closedAt, reopenedAt, updatedBy, updatedAt] = statement.bound;
+
+      adminStates.set(String(pollId), {
+        poll_id: pollId,
+        is_closed: isClosed,
+        closed_at: closedAt,
+        reopened_at: reopenedAt,
+        updated_by: updatedBy,
+        updated_at: updatedAt,
+      });
+    }
   }
 
   const db = {
@@ -90,6 +124,13 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
           return this;
         },
         async all<T = Record<string, unknown>>() {
+          if (query.includes("FROM poll_admin_state")) {
+            const [pollId] = bound;
+            const state = adminStates.get(String(pollId));
+
+            return { results: (state ? [state] : []) as T[] };
+          }
+
           if (query.includes("FROM votes")) {
             const [pollId] = bound;
             const results = Array.from(votes.values()).filter((vote) => vote.poll_id === pollId);
@@ -100,7 +141,16 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
           return { results: events as T[] };
         },
         async run() {
-          if (query.includes("INSERT INTO votes") || query.includes("INSERT INTO vote_events")) {
+          if (query.includes("INSERT INTO poll_admin_state")) {
+            executeStatement(statement);
+
+            return { success: true };
+          }
+
+          if (
+            query.includes("INSERT INTO votes") ||
+            query.includes("INSERT INTO vote_events")
+          ) {
             throw new Error("recordVote must submit vote writes through db.batch().");
           }
 
@@ -119,7 +169,7 @@ function createFakeD1(): { db: D1DatabaseLike; events: VoteEventRow[]; votes: Ma
     },
   };
 
-  return { db, events, votes };
+  return { adminStates, db, events, votes };
 }
 
 describe("vote-store", () => {
@@ -218,6 +268,40 @@ describe("vote-store", () => {
       option_id: "beg_for_liquidity",
       signature: "sig-1",
       updated_at: "2026-06-05T12:00:00.000Z",
+    });
+  });
+
+  it("stores and reads poll admin close and reopen state", async () => {
+    const { db } = createFakeD1();
+
+    await setPollAdminState(db, {
+      pollId: "chapter-2-next-signal",
+      action: "close",
+      walletAddress: "0xadmin",
+      now: "2026-06-06T08:00:00.000Z",
+    });
+
+    await expect(getPollAdminState(db, "chapter-2-next-signal")).resolves.toEqual({
+      closedAt: "2026-06-06T08:00:00.000Z",
+      isClosed: true,
+      reopenedAt: null,
+      updatedAt: "2026-06-06T08:00:00.000Z",
+      updatedBy: "0xadmin",
+    });
+
+    await setPollAdminState(db, {
+      pollId: "chapter-2-next-signal",
+      action: "reopen",
+      walletAddress: "0xadmin",
+      now: "2026-06-06T08:05:00.000Z",
+    });
+
+    await expect(getPollAdminState(db, "chapter-2-next-signal")).resolves.toEqual({
+      closedAt: null,
+      isClosed: false,
+      reopenedAt: "2026-06-06T08:05:00.000Z",
+      updatedAt: "2026-06-06T08:05:00.000Z",
+      updatedBy: "0xadmin",
     });
   });
 });

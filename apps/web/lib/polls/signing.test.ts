@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createVoteMessage, parseVoteMessage } from "./signing";
+import {
+  createPollAdminMessage,
+  createVoteMessage,
+  parsePollAdminMessage,
+  parseVoteMessage,
+} from "./signing";
 
 describe("vote signing message", () => {
   it("creates a replay-resistant canonical message", () => {
@@ -97,6 +102,47 @@ describe("vote signing message", () => {
 
     expect(() => parseVoteMessage(message, new Date("2026-06-05T12:01:00.000Z"))).toThrow(
       "Vote signature lifetime is too long.",
+    );
+  });
+});
+
+describe("poll admin signing message", () => {
+  it("creates and parses a close vote admin message", () => {
+    const message = createPollAdminMessage({
+      action: "close",
+      pollId: "chapter-2-next-signal",
+      walletAddress: "0xadmin",
+      nonce: "admin-nonce",
+      issuedAt: "2026-06-06T08:00:00.000Z",
+      expiresAt: "2026-06-06T08:05:00.000Z",
+    });
+
+    expect(parsePollAdminMessage(message, new Date("2026-06-06T08:01:00.000Z"))).toEqual({
+      action: "close",
+      app: "Outage Chronicles",
+      expiresAt: "2026-06-06T08:05:00.000Z",
+      issuedAt: "2026-06-06T08:00:00.000Z",
+      nonce: "admin-nonce",
+      pollId: "chapter-2-next-signal",
+      version: 1,
+      walletAddress: "0xadmin",
+    });
+  });
+
+  it("rejects unsupported admin actions", () => {
+    const message = JSON.stringify({
+      action: "delete",
+      app: "Outage Chronicles",
+      expiresAt: "2026-06-06T08:05:00.000Z",
+      issuedAt: "2026-06-06T08:00:00.000Z",
+      nonce: "admin-nonce",
+      pollId: "chapter-2-next-signal",
+      version: 1,
+      walletAddress: "0xadmin",
+    });
+
+    expect(() => parsePollAdminMessage(message, new Date("2026-06-06T08:01:00.000Z"))).toThrow(
+      "Poll admin message fields are invalid.",
     );
   });
 });
