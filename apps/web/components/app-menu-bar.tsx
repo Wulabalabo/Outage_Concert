@@ -39,7 +39,7 @@ export function HeaderIconButton({
 export function AppMenuBar({ leftSlot, rightSlot, title }: AppMenuBarProps) {
   return (
     <header
-      className="relative z-[90] grid shrink-0 grid-cols-1 items-center gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] sm:gap-4"
+      className="sticky top-0 z-[90] grid shrink-0 grid-cols-1 items-center gap-3 bg-black/72 py-4 backdrop-blur-xl sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] sm:gap-4"
       data-testid="app-menu-bar"
     >
       <div className="order-2 flex min-w-0 justify-center sm:order-none sm:justify-self-start" data-testid="header-left">

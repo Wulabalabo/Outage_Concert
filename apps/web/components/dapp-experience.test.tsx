@@ -148,7 +148,7 @@ describe("DappExperience", () => {
 
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Back to Console/i }));
+    fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" }));
 
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
@@ -162,7 +162,7 @@ describe("DappExperience", () => {
     fireEvent.click(screen.getByRole("button", { name: /Signal Vote/i }));
 
     expect(screen.getByRole("main")).toHaveClass("h-dvh", "overflow-x-hidden", "overflow-y-auto");
-    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Back to Console" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
     expect(within(screen.getByTestId("chapter-page-header")).getByTestId("chapter-page-title")).toHaveTextContent(
       "Chapter 02 / Signal Vote",
     );

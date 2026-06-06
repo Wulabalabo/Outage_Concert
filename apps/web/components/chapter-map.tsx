@@ -8,6 +8,7 @@ export type ChapterId = "concert" | "vote";
 type ChapterMapProps = {
   connectButton?: React.ReactNode;
   hasSft: boolean;
+  menuActions?: React.ReactNode;
   onOpenChapter: (chapter: ChapterId) => void;
 };
 
@@ -63,13 +64,13 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
   );
 }
 
-export function ChapterMap({ connectButton, hasSft, onOpenChapter }: ChapterMapProps) {
+export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }: ChapterMapProps) {
   return (
     <main className="relative isolate h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
       <div className="fixed inset-0 bg-[linear-gradient(115deg,transparent_0_48%,rgba(20,209,255,0.055)_49%,transparent_50%)] bg-[length:22px_22px]" />
       <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_72%_16%,rgba(20,209,255,0.18),transparent_36%),linear-gradient(180deg,#04070d,#09131d_52%,#020409)]" />
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-5 sm:px-7">
-        <ChapterPageHeader rightSlot={connectButton} title="Outage Control Console" />
+        <ChapterPageHeader leftSlot={menuActions} rightSlot={connectButton} title="Outage Control Console" />
 
         <section className="grid flex-1 content-center gap-4 md:grid-cols-3">
           <button

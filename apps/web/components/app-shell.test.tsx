@@ -67,14 +67,17 @@ describe("AppShell", () => {
   });
 
   it("uses a three-part header with chapter navigation on the left and wallet on the right", () => {
-    renderShell(<button type="button">Chapters</button>);
+    renderShell(<button type="button">Chapters</button>, { title: "Chapter 01 / The Outage Concert" });
 
     expect(screen.getByTestId("app-menu-bar")).toHaveClass(
+      "sticky",
+      "top-0",
       "grid-cols-1",
       "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
     expect(within(screen.getByTestId("header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
     expect(screen.getByTestId("header-title")).toHaveTextContent("Outage Concert");
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 01 / The Outage Concert");
     expect(within(screen.getByTestId("header-actions")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 

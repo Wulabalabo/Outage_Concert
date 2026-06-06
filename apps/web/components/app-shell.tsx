@@ -13,6 +13,7 @@ type AppShellProps = {
   menuActions?: React.ReactNode;
   onMobileMintClose: () => void;
   onMobileMintOpen: () => void;
+  title?: string;
   visual: (isConcertStarted: boolean) => React.ReactNode;
 };
 
@@ -57,6 +58,7 @@ export function AppShell({
   menuActions,
   onMobileMintClose,
   onMobileMintOpen,
+  title,
   visual,
 }: AppShellProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -333,6 +335,7 @@ export function AppShell({
               </div>
             </>
           }
+          title={title}
         />
 
         <div className="hidden min-h-0 flex-1 items-center justify-center py-3 lg:flex">

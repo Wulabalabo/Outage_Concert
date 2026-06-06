@@ -69,12 +69,20 @@ describe("ChapterMap", () => {
   });
 
   it("keeps unified header with wallet on right", () => {
-    render(<ChapterMap connectButton={<button type="button">Connect</button>} hasSft={false} onOpenChapter={vi.fn()} />);
+    render(
+      <ChapterMap
+        connectButton={<button type="button">Connect</button>}
+        hasSft={false}
+        menuActions={<button type="button">Chapters</button>}
+        onOpenChapter={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("chapter-page-header")).toHaveClass(
       "grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Outage Control Console");
+    expect(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "Chapters" })).toBeInTheDocument();
     expect(within(screen.getByTestId("chapter-header-right")).getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 

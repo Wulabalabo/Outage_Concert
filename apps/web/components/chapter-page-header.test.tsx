@@ -14,6 +14,8 @@ describe("ChapterPageHeader", () => {
     );
 
     expect(screen.getByTestId("app-menu-bar")).toHaveClass(
+      "sticky",
+      "top-0",
       "grid-cols-1",
       "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
     );
