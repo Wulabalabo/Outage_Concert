@@ -20,7 +20,7 @@ describe("ChapterPageHeader", () => {
     expect(screen.getByTestId("app-menu-bar-frame")).toHaveClass(
       "max-w-[1500px]",
       "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
-      "sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]",
+      "sm:grid-cols-[minmax(0,1fr)_minmax(0,26.5rem)_minmax(0,1fr)]",
     );
     expect(screen.getByTestId("header-left")).toHaveClass("col-start-1", "row-start-2", "justify-self-start");
     expect(screen.getByTestId("header-title")).toHaveTextContent("Outage Concert");

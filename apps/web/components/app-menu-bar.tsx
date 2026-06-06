@@ -43,7 +43,7 @@ export function AppMenuBar({ leftSlot, rightSlot, title }: AppMenuBarProps) {
       data-testid="app-menu-bar"
     >
       <div
-        className="mx-auto grid min-h-[7.75rem] w-full max-w-[1500px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:min-h-24 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-4 sm:px-7 lg:px-9"
+        className="mx-auto grid min-h-[7.75rem] w-full max-w-[1500px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:min-h-24 sm:grid-cols-[minmax(0,1fr)_minmax(0,26.5rem)_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-4 sm:px-7 lg:px-9"
         data-testid="app-menu-bar-frame"
       >
         <div className="col-start-1 row-start-2 flex min-w-0 justify-self-start" data-testid="header-left">
