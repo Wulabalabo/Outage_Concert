@@ -59,7 +59,7 @@ export const CHAPTER_2_OPTIONS: PollOption[] = [
 
 export function getChapterVotePoll(now = new Date()): ChapterVotePoll {
   const closesAt =
-    process.env.NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT || "2026-06-08T00:00:00.000Z";
+    process.env.NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT || "2026-06-21T15:59:59.000Z";
 
   return {
     id: CHAPTER_2_POLL_ID,

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
 import { fetchPollResults } from "@/lib/polls/client";
@@ -12,7 +12,7 @@ const { mockPoll } = vi.hoisted(() => ({
     title: "第二章：脑洞投票",
     subtitle: "拥有船票的人，脑洞是其他人的 100 倍。",
     disclaimer: "投票结果只决定下一场荒诞实验怎么继续，不构成任何承诺。",
-    closesAt: "2026-06-08T00:00:00.000Z",
+    closesAt: "2026-06-21T15:59:59.000Z",
     isOpen: true,
     options: [
       {
@@ -67,6 +67,11 @@ const defaultProps = {
 describe("VotePanel", () => {
   beforeEach(() => {
     mockPoll.isOpen = true;
+    mockPoll.closesAt = "2026-06-21T15:59:59.000Z";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("renders the dashboard header and connected public signal overview", () => {
@@ -92,6 +97,26 @@ describe("VotePanel", () => {
     for (const button of screen.getAllByRole("button", { name: /^连接钱包后投票:/ })) {
       expect(button).toBeDisabled();
     }
+  });
+
+  it("renders a live countdown to the configured close time", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-20T15:59:59.000Z"));
+
+    render(<VotePanel {...defaultProps} accountAddress="0xpublic" />);
+
+    const header = screen.getByTestId("vote-panel-header");
+    const countdown = within(header).getByTestId("vote-countdown");
+    expect(countdown).toHaveTextContent("01d 00h 00m 00s");
+    expect(countdown).toHaveClass("lg:col-start-2", "lg:justify-self-center", "lg:text-[2rem]");
+    expect(screen.queryByText("倒计时")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("signal-feed")).queryByTestId("vote-countdown")).not.toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(countdown).toHaveTextContent("23h 59m 59s");
   });
 
   it("shows connected public state with 1x signal actions", () => {

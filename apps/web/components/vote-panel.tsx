@@ -1,6 +1,7 @@
 "use client";
 
 import { RadioTower } from "lucide-react";
+import { useEffect, useState } from "react";
 import { getChapterVotePoll, type PollOptionId } from "@/lib/polls/config";
 import type { OptionResult, PollResults } from "@/lib/polls/results";
 import type { PollAdminAction } from "@/lib/polls/signing";
@@ -28,8 +29,35 @@ type SignalState = {
   disabledReason?: string;
 };
 
+const SECOND_MS = 1000;
+const MINUTE_SECONDS = 60;
+const HOUR_SECONDS = 60 * MINUTE_SECONDS;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
+
 function formatCount(value: number | undefined, suffix = "") {
   return `${(value ?? 0).toLocaleString()}${suffix}`;
+}
+
+function padTimeUnit(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+function formatCountdown(closesAt: string, nowMs: number) {
+  const closeMs = new Date(closesAt).getTime();
+
+  if (!Number.isFinite(closeMs)) {
+    return "--";
+  }
+
+  const totalSeconds = Math.max(0, Math.floor((closeMs - nowMs) / SECOND_MS));
+  const days = Math.floor(totalSeconds / DAY_SECONDS);
+  const hours = Math.floor((totalSeconds % DAY_SECONDS) / HOUR_SECONDS);
+  const minutes = Math.floor((totalSeconds % HOUR_SECONDS) / MINUTE_SECONDS);
+  const seconds = totalSeconds % MINUTE_SECONDS;
+
+  const time = `${padTimeUnit(hours)}h ${padTimeUnit(minutes)}m ${padTimeUnit(seconds)}s`;
+
+  return days > 0 ? `${padTimeUnit(days)}d ${time}` : time;
 }
 
 function getSignalState({
@@ -120,6 +148,8 @@ export function VotePanel({
     ...staticPoll,
     isOpen: pollIsOpen ?? staticPoll.isOpen,
   };
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const countdownLabel = formatCountdown(poll.closesAt, nowMs);
   const signalState = getSignalState({ accountAddress, hasSft, isOpen: poll.isOpen });
   const optionResults = poll.options.map((option) => getOptionResult(results, option.id));
   const weightedSignal = isLoadingResults ? "-" : formatCount(results?.totalWeightedVotes);
@@ -127,6 +157,14 @@ export function VotePanel({
   const holderPublic = isLoadingResults
     ? "-"
     : `${formatCount(results?.totalHolderVotes)} / ${formatCount(results?.totalPublicVotes)}`;
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, SECOND_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   return (
     <section
@@ -138,8 +176,11 @@ export function VotePanel({
         className="rounded-lg border border-[#1f3347]/80 bg-[linear-gradient(135deg,rgba(5,9,18,0.78),rgba(9,23,37,0.66)_52%,rgba(7,12,24,0.78))] p-3 shadow-[0_22px_70px_rgba(0,0,0,0.36)] backdrop-blur-xl sm:p-4 lg:p-4"
         data-testid="vote-panel-shell"
       >
-        <div className="flex flex-col gap-3 border-b border-white/10 pb-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-3xl">
+        <div
+          className="grid gap-3 border-b border-white/10 pb-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,34rem)_minmax(0,1fr)] lg:items-start"
+          data-testid="vote-panel-header"
+        >
+          <div className="max-w-3xl lg:col-start-1">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#14d1ff]">第二章 / 脑洞投票</p>
             <h2 className="mt-1 font-display text-xl font-bold leading-tight tracking-normal sm:text-2xl" id="chapter-vote-title">
               {poll.title}
@@ -147,7 +188,15 @@ export function VotePanel({
             <p className="mt-1 text-sm leading-5 text-[#c1c6d6]">{poll.subtitle}</p>
           </div>
           <div
-            className="inline-flex w-fit items-center gap-2 rounded-lg border border-[#adc7ff]/25 bg-white/[0.07] px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#adc7ff]"
+            aria-label="投票截止倒计时"
+            aria-live="polite"
+            className="flex min-h-16 w-full items-center justify-center rounded-lg border border-[#14d1ff]/20 bg-black/20 px-5 py-2 text-center font-mono text-2xl font-bold tracking-normal text-[#e1e2eb] sm:text-3xl lg:col-start-2 lg:justify-self-center lg:text-[2rem]"
+            data-testid="vote-countdown"
+          >
+            {countdownLabel}
+          </div>
+          <div
+            className="inline-flex w-fit items-center gap-2 justify-self-start rounded-lg border border-[#adc7ff]/25 bg-white/[0.07] px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#adc7ff] lg:col-start-3 lg:justify-self-end"
             data-testid="signal-strength-badge"
           >
             <span className="control-room-status-light" data-state={poll.isOpen ? "live" : "locked"} />

@@ -43,6 +43,15 @@ describe("chapter vote poll config", () => {
     expect(isPollOptionId("ship_real_roadmap")).toBe(false);
   });
 
+  it("uses the June 21 Beijing end-of-day close time by default", () => {
+    const poll = getChapterVotePoll(new Date("2026-06-20T16:00:00.000Z"));
+
+    expect(poll.closesAt).toBe("2026-06-21T15:59:59.000Z");
+    expect(poll.isOpen).toBe(true);
+    expect(isPollOpen(poll, new Date("2026-06-21T15:59:58.000Z"))).toBe(true);
+    expect(isPollOpen(poll, new Date("2026-06-21T15:59:59.000Z"))).toBe(false);
+  });
+
   it("marks the poll open before the configured close time", () => {
     const poll = { closesAt: "2026-06-08T00:00:00.000Z" };
 
