@@ -16,3 +16,4 @@ coverage/
 contracts/outage_chronicles/build/
 apps/web/bg.mp4
 apps/web/out/
+.worktrees/
