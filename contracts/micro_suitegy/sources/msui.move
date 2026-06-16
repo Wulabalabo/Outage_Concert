@@ -1,7 +1,8 @@
 module micro_suitegy::msui;
 
 use sui::balance::{Self, Balance};
-use sui::coin::{Self, TreasuryCap};
+use sui::coin::{Self, Coin, TreasuryCap};
+use sui::event;
 use sui::sui::SUI;
 use sui::url;
 
@@ -10,6 +11,8 @@ const E_MINT_TOO_SMALL: u64 = 1;
 const E_MAX_SUPPLY_EXCEEDED: u64 = 2;
 const E_MINT_OVERFLOW: u64 = 3;
 
+const U64_MAX: u128 = 18_446_744_073_709_551_615;
+const U128_MAX: u128 = 340_282_366_920_938_463_463_374_607_431_768_211_455;
 const MIST_PER_SUI: u128 = 1_000_000_000;
 const MSUI_BASE_UNITS_PER_MSUI: u128 = 1_000_000_000;
 const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
@@ -45,6 +48,12 @@ public struct TreasuryVault has key {
     total_sui_withdrawn_mist: u64,
     reserved_sui_mist: u64,
     deployed_sui_mist: u64,
+}
+
+public struct MintEvent has copy, drop {
+    minter: address,
+    sui_received_mist: u64,
+    msui_minted_base_units: u64,
 }
 
 fun init(witness: MSUI, ctx: &mut TxContext) {
@@ -91,6 +100,63 @@ fun create_initial_state(witness: MSUI, ctx: &mut TxContext) {
         reserved_sui_mist: 0,
         deployed_sui_mist: 0,
     })
+}
+
+public fun set_mint_enabled(_: &AdminCap, state: &mut ReserveState, enabled: bool) {
+    state.mint_enabled = enabled
+}
+
+public fun set_mint_rate(_: &AdminCap, state: &mut ReserveState, mint_rate_msui_per_sui: u64) {
+    state.mint_rate_msui_per_sui = mint_rate_msui_per_sui
+}
+
+#[allow(lint(self_transfer))]
+public fun mint(
+    state: &mut ReserveState,
+    treasury: &mut TreasuryVault,
+    payment: Coin<SUI>,
+    ctx: &mut TxContext,
+) {
+    assert!(state.mint_enabled, E_MINT_PAUSED);
+
+    let payment_mist = coin::value(&payment);
+    assert!(payment_mist >= state.min_mint_mist, E_MINT_TOO_SMALL);
+    assert!(state.mint_rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
+
+    let minted_base_units = calculate_mint_base_units(payment_mist, state.mint_rate_msui_per_sui);
+    assert!(minted_base_units > 0, E_MINT_TOO_SMALL);
+
+    let next_total_minted =
+        (state.total_minted_base_units as u128) + (minted_base_units as u128);
+    assert!(next_total_minted <= (state.max_supply_base_units as u128), E_MAX_SUPPLY_EXCEEDED);
+
+    let next_total_received =
+        (treasury.total_sui_received_mist as u128) + (payment_mist as u128);
+    assert!(next_total_received <= U64_MAX, E_MINT_OVERFLOW);
+
+    balance::join(&mut treasury.balance, coin::into_balance(payment));
+    treasury.total_sui_received_mist = (next_total_received as u64);
+    state.total_minted_base_units = (next_total_minted as u64);
+
+    let minted = coin::mint(&mut state.treasury_cap, minted_base_units, ctx);
+    event::emit(MintEvent {
+        minter: ctx.sender(),
+        sui_received_mist: payment_mist,
+        msui_minted_base_units: minted_base_units,
+    });
+    transfer::public_transfer(minted, ctx.sender())
+}
+
+fun calculate_mint_base_units(payment_mist: u64, mint_rate_msui_per_sui: u64): u64 {
+    let payment = (payment_mist as u128);
+    let rate = (mint_rate_msui_per_sui as u128);
+    assert!(payment <= U128_MAX / rate, E_MINT_OVERFLOW);
+    let payment_times_rate = payment * rate;
+    assert!(payment_times_rate <= U128_MAX / MSUI_BASE_UNITS_PER_MSUI, E_MINT_OVERFLOW);
+    let numerator = payment_times_rate * MSUI_BASE_UNITS_PER_MSUI;
+    let minted_base_units = numerator / MIST_PER_SUI;
+    assert!(minted_base_units <= U64_MAX, E_MINT_OVERFLOW);
+    (minted_base_units as u64)
 }
 
 public fun mint_enabled(state: &ReserveState): bool {
