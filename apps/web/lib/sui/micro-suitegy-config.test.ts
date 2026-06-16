@@ -34,26 +34,39 @@ describe("parseMicroSuitegyConfig", () => {
 
     expect(config.isConfigured).toBe(false);
     expect(config.missing).toEqual([
+      "NEXT_PUBLIC_SUI_NETWORK",
       "NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID",
       "NEXT_PUBLIC_MICRO_SUITEGY_ADMIN_CAP_ID",
       "NEXT_PUBLIC_MSUI_COIN_TYPE",
     ]);
   });
 
-  it("defaults to testnet when the network is omitted or invalid", () => {
+  it("requires a supported Sui network", () => {
     expect(parseMicroSuitegyConfig(validEnv).network).toBe("testnet");
-    expect(parseMicroSuitegyConfig({ ...validEnv, NEXT_PUBLIC_SUI_NETWORK: "localnet" }).network).toBe("testnet");
+
+    const missingNetwork = parseMicroSuitegyConfig({
+      ...validEnv,
+      NEXT_PUBLIC_SUI_NETWORK: undefined,
+    });
+    const invalidNetwork = parseMicroSuitegyConfig({ ...validEnv, NEXT_PUBLIC_SUI_NETWORK: "localnet" });
+
+    expect(missingNetwork.isConfigured).toBe(false);
+    expect(missingNetwork.missing).toEqual(["NEXT_PUBLIC_SUI_NETWORK"]);
+    expect(invalidNetwork.isConfigured).toBe(false);
+    expect(invalidNetwork.missing).toEqual(["NEXT_PUBLIC_SUI_NETWORK"]);
   });
 
   it("treats blank required values as missing", () => {
     const config = parseMicroSuitegyConfig({
       ...validEnv,
+      NEXT_PUBLIC_SUI_NETWORK: "  ",
       NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID: "  ",
       NEXT_PUBLIC_MSUI_COIN_TYPE: "",
     });
 
     expect(config.isConfigured).toBe(false);
     expect(config.missing).toEqual([
+      "NEXT_PUBLIC_SUI_NETWORK",
       "NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID",
       "NEXT_PUBLIC_MSUI_COIN_TYPE",
     ]);

@@ -1,6 +1,7 @@
 export type SuiNetwork = "devnet" | "testnet" | "mainnet";
 
 const REQUIRED_KEYS = [
+  "NEXT_PUBLIC_SUI_NETWORK",
   "NEXT_PUBLIC_MICRO_SUITEGY_PACKAGE_ID",
   "NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID",
   "NEXT_PUBLIC_MICRO_SUITEGY_TREASURY_VAULT_ID",
@@ -27,12 +28,14 @@ export type MicroSuitegyConfig =
       missing: Array<(typeof REQUIRED_KEYS)[number]>;
     };
 
-function normalizeNetwork(value: string | undefined): SuiNetwork {
-  if (value === "devnet" || value === "mainnet" || value === "testnet") {
-    return value;
+function parseNetwork(value: string | undefined): SuiNetwork | null {
+  const trimmed = value?.trim();
+
+  if (trimmed === "devnet" || trimmed === "mainnet" || trimmed === "testnet") {
+    return trimmed;
   }
 
-  return "testnet";
+  return null;
 }
 
 function cleanRequiredValue(value: string | undefined): string | null {
@@ -41,20 +44,26 @@ function cleanRequiredValue(value: string | undefined): string | null {
 }
 
 export function parseMicroSuitegyConfig(env: MicroSuitegyEnv = process.env): MicroSuitegyConfig {
-  const missing = REQUIRED_KEYS.filter((key) => cleanRequiredValue(env[key]) === null);
-  const network = normalizeNetwork(env.NEXT_PUBLIC_SUI_NETWORK);
+  const network = parseNetwork(env.NEXT_PUBLIC_SUI_NETWORK);
+  const missing = REQUIRED_KEYS.filter((key) => {
+    if (key === "NEXT_PUBLIC_SUI_NETWORK") {
+      return network === null;
+    }
+
+    return cleanRequiredValue(env[key]) === null;
+  });
 
   if (missing.length > 0) {
     return {
       isConfigured: false,
-      network,
+      network: network ?? "testnet",
       missing,
     };
   }
 
   return {
     isConfigured: true,
-    network,
+    network: network!,
     packageId: cleanRequiredValue(env.NEXT_PUBLIC_MICRO_SUITEGY_PACKAGE_ID)!,
     reserveStateId: cleanRequiredValue(env.NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID)!,
     treasuryVaultId: cleanRequiredValue(env.NEXT_PUBLIC_MICRO_SUITEGY_TREASURY_VAULT_ID)!,
