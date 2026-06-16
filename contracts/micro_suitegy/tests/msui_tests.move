@@ -7,6 +7,7 @@ use sui::sui::SUI;
 use sui::test_scenario as ts;
 
 const ADMIN: address = @0xA11CE;
+const USER: address = @0xB0B;
 const DISABLED: u8 = 0;
 const GOVERNANCE_MODE_SIGNAL_ONLY: u8 = 0;
 const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
@@ -15,6 +16,7 @@ const DEFAULT_MAX_SUPPLY_BASE_UNITS: u64 = 1_000_000_000_000_000_000;
 const ONE_SUI_MIST: u64 = 1_000_000_000;
 const ONE_SUI_MSUI_BASE_UNITS: u64 = 1_000_000_000_000;
 const MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI: u64 = 1_000_000_000;
+const E_TEST_UNEXPECTED_SUCCESS: u64 = 99;
 
 #[test]
 fun init_creates_reserve_and_treasury_with_default_values() {
@@ -80,7 +82,7 @@ fun mint_fails_when_mint_is_disabled() {
 
     msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
 
-    abort
+    abort E_TEST_UNEXPECTED_SUCCESS
 }
 
 #[test]
@@ -132,6 +134,57 @@ fun minting_one_sui_mints_msui_and_updates_reserve_accounting() {
     scenario.return_to_sender(minted);
 
     scenario.end();
+}
+
+#[test]
+fun non_admin_minter_receives_minted_msui() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::set_mint_enabled(&cap, &mut reserve, true);
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+    msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(USER);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 0);
+    scenario.return_to_sender(minted);
+
+    scenario.end();
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_MINT_TOO_SMALL)]
+fun zero_rate_mint_aborts() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    msui::set_mint_enabled(&cap, &mut reserve, true);
+    msui::set_mint_rate(&cap, &mut reserve, 0);
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
+
+    abort
 }
 
 #[test]
