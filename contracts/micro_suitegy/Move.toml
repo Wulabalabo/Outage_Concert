@@ -1,0 +1,6 @@
+[package]
+name = "micro_suitegy"
+edition = "2024.beta"
+
+[addresses]
+micro_suitegy = "0x0"

@@ -12,6 +12,8 @@
     "web:typecheck": "bun --cwd apps/web typecheck",
     "web:test": "bun --cwd apps/web test",
     "move:build": "sui move build --path contracts/outage_chronicles",
-    "move:test": "sui move test --path contracts/outage_chronicles"
+    "move:test": "sui move test --path contracts/outage_chronicles",
+    "move:msui:build": "sui move build --path contracts/micro_suitegy",
+    "move:msui:test": "sui move test --path contracts/micro_suitegy"
   }
 }
