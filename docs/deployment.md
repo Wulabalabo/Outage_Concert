@@ -22,6 +22,30 @@ From the publish JSON, copy:
 - `MintConfig` object ID from the created shared object.
 - `AdminCap` object ID from the object owned by the publisher address.
 
+## Micro SUItegy Contract
+
+Build and test the Micro SUItegy Move package through the root scripts:
+
+```bash
+bun run move:msui:build
+bun run move:msui:test
+```
+
+Publish to the target network:
+
+```bash
+sui client switch --env testnet
+sui client publish contracts/micro_suitegy --gas-budget 100000000 --json
+```
+
+From the publish JSON and created objects, capture:
+
+- Micro SUItegy package ID.
+- Shared `ReserveState` object ID.
+- Shared `TreasuryVault` object ID.
+- Owned `AdminCap` object ID for the publisher or admin wallet.
+- `$MSUI` coin type, usually `<PACKAGE_ID>::msui::MSUI`.
+
 ## Frontend
 
 Create `apps/web/.env.local` from `apps/web/.env.example` and fill the three object IDs:
@@ -33,6 +57,11 @@ NEXT_PUBLIC_MINT_CONFIG_ID=0x...
 NEXT_PUBLIC_ADMIN_CAP_ID=0x...
 NEXT_PUBLIC_DEFAULT_MINT_IMAGE_PATH=nft.png
 NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT=2026-06-21T15:59:59.000Z
+NEXT_PUBLIC_MICRO_SUITEGY_PACKAGE_ID=0x...
+NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID=0x...
+NEXT_PUBLIC_MICRO_SUITEGY_TREASURY_VAULT_ID=0x...
+NEXT_PUBLIC_MICRO_SUITEGY_ADMIN_CAP_ID=0x...
+NEXT_PUBLIC_MSUI_COIN_TYPE=0x...::msui::MSUI
 ```
 
 Run locally:
@@ -71,6 +100,8 @@ OpenNext can require WSL or a Linux CI runner on Windows because its bundler cre
 
 Public `NEXT_PUBLIC_*` values are bundled at build time, so set them before running the Cloudflare or static Pages build.
 
+Chapter 3 Micro SUItegy minting only needs the public Sui object IDs above and wallet access. It can run without the generalized signal backend. Signal voting is different: it uses D1-backed API routes, so it requires the OpenNext Worker deployment path and cannot be served by static Pages-only hosting.
+
 ## Chapter 2 Vote Storage
 
 Create the Cloudflare D1 database from `apps/web`:
@@ -95,7 +126,7 @@ Wrangler returns a `database_id`. Add that real ID to `apps/web/wrangler.jsonc` 
 
 Do not deploy until `database_id` is set to the real Wrangler-returned UUID; the vote API routes require a real D1 binding at runtime.
 
-Apply the Chapter 2 vote schema locally for development:
+Apply the D1 schema locally for development:
 
 ```bash
 bunx wrangler d1 execute OUTAGE_VOTES_DB --local --file db/chapter_vote.sql
@@ -106,5 +137,7 @@ Apply the same schema to the remote D1 database before deploying the Worker:
 ```bash
 bunx wrangler d1 execute OUTAGE_VOTES_DB --remote --file db/chapter_vote.sql
 ```
+
+`db/chapter_vote.sql` includes both the Chapter 2 vote tables and the Micro SUItegy signal tables. Apply it before deploying the Worker so the Chapter 2 vote API and any D1-backed Micro SUItegy signal API routes have the required tables.
 
 If a database was initialized with an older vote schema before `nonce` was added, migrate or recreate it before deployment so `votes.nonce`, `vote_events.nonce`, and the `idx_vote_events_nonce` unique index exist.
