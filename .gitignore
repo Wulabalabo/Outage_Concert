@@ -14,6 +14,7 @@ coverage/
 .dev.vars.*
 .superpowers/
 contracts/outage_chronicles/build/
+contracts/micro_suitegy/build/
 apps/web/bg.mp4
 apps/web/out/
 .worktrees/
