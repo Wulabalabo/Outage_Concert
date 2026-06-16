@@ -1,9 +1,9 @@
 "use client";
 
-import { Droplet, Lock, RadioTower } from "lucide-react";
+import { Droplet, RadioTower } from "lucide-react";
 import { ChapterPageHeader } from "@/components/chapter-page-header";
 
-export type ChapterId = "concert" | "vote";
+export type ChapterId = "concert" | "vote" | "strategy";
 
 type ChapterMapProps = {
   connectButton?: React.ReactNode;
@@ -19,7 +19,7 @@ const interactiveCardClass = `${cardBaseClass} outline-none transition duration-
 
 const moduleBodyClass = "flex flex-1 flex-col border-t border-white/10 bg-[rgba(5,18,29,0.68)] p-5";
 
-function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "vote" | "locked" }) {
+function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "vote" | "strategy" }) {
   if (tone === "concert" || tone === "vote") {
     return (
       <div aria-label={label} className="relative grid aspect-video place-items-center overflow-hidden border-b border-white/10">
@@ -56,7 +56,7 @@ function ChapterThumbnail({ label, tone }: { label: string; tone: "concert" | "v
       <div className="absolute left-6 top-6 h-20 w-px bg-white/15" />
       <div className="absolute right-8 top-10 h-16 w-px bg-white/10" />
       <div className="relative z-10 grid place-items-center">
-        <Lock aria-hidden="true" className="h-12 w-12 text-[#ff8aa6] drop-shadow-[0_0_18px_rgba(255,77,109,0.36)]" />
+        <Droplet aria-hidden="true" className="h-12 w-12 text-[#8eeeb4] drop-shadow-[0_0_18px_rgba(142,238,180,0.36)]" />
       </div>
     </div>
   );
@@ -140,22 +140,26 @@ export function ChapterMap({ connectButton, hasSft, menuActions, onOpenChapter }
             </div>
           </button>
 
-          <article className={`${cardBaseClass} border-white/10 bg-white/[0.025] opacity-65`}>
-            <ChapterThumbnail label="Chapter 3 thumbnail" tone="locked" />
+          <button
+            className={`${interactiveCardClass} border-[#8eeeb4]/45 bg-[#10241d] shadow-[0_0_52px_rgba(142,238,180,0.18)] hover:border-[#8eeeb4]/75 hover:bg-[#123024] hover:shadow-[0_0_64px_rgba(142,238,180,0.28)]`}
+            onClick={() => onOpenChapter("strategy")}
+            type="button"
+          >
+            <ChapterThumbnail label="Chapter 3 thumbnail" tone="strategy" />
             <div className={moduleBodyClass}>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c1c6d6]">Chapter 03</p>
-              <h2 className="mt-3 text-2xl font-bold">Classified Incident</h2>
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#8eeeb4]">Chapter 03</p>
+              <h2 className="mt-3 text-2xl font-bold">Micro SUItegy</h2>
               <p className="mt-3 text-sm leading-6 text-[#c1c6d6]">
-                The next door opens after the community signal stabilizes.
+                Enter the Chapter 03 strategy room for MSUI mint signals and phase-one treasury constraints.
               </p>
               <div className="mt-auto flex items-center justify-between gap-3 pt-6">
-                <span className="inline-flex rounded-md border border-white/10 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#c1c6d6]">
-                  Locked
+                <span className="inline-flex rounded-md border border-[#8eeeb4]/30 px-3 py-2 font-mono text-xs uppercase tracking-[0.12em] text-[#8eeeb4]">
+                  Strategy room
                 </span>
-                <span className="control-room-status-light" data-state="locked" data-testid="chapter-3-status-light" />
+                <span className="control-room-status-light" data-state="live" data-testid="chapter-3-status-light" />
               </div>
             </div>
-          </article>
+          </button>
 
           <ChapterMapRiskNotice />
         </section>

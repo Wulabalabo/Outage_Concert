@@ -10,6 +10,7 @@ import { AppShell } from "@/components/app-shell";
 import { ChapterMap, type ChapterId } from "@/components/chapter-map";
 import { ChapterPageHeader } from "@/components/chapter-page-header";
 import { MintPanel } from "@/components/mint-panel";
+import { MicroSuitegyPanel } from "@/components/micro-suitegy-panel";
 import { VotePanel } from "@/components/vote-panel";
 import { fetchPollResults, submitSignedPollAdminAction, submitSignedVote } from "@/lib/polls/client";
 import { CHAPTER_2_POLL_ID, type ChapterVotePoll, type PollOptionId } from "@/lib/polls/config";
@@ -505,6 +506,10 @@ function DappSurface() {
     [accountAddress, dAppKit, loadPollResults],
   );
 
+  const handleStrategyMint = useCallback(() => {
+    setError("Micro SUItegy mint execution is not wired yet.");
+  }, []);
+
   if (activeChapter === "map") {
     return (
       <ChapterMap
@@ -541,6 +546,31 @@ function DappSurface() {
             pollIsOpen={votePoll?.isOpen}
             results={pollResults}
             selectedOptionId={selectedOptionId}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  if (activeChapter === "strategy") {
+    return (
+      <main className="relative isolate h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
+        <div className="fixed inset-0 bg-[linear-gradient(115deg,transparent_0_48%,rgba(142,238,180,0.055)_49%,transparent_50%)] bg-[length:22px_22px]" />
+        <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(142,238,180,0.14),transparent_34%),linear-gradient(180deg,#04070d,#09131d_52%,#020409)]" />
+        <ChapterPageHeader leftSlot={chapterMenuActions} rightSlot={<ConnectButton />} title="Chapter 03 / Micro SUItegy" />
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-5 sm:px-7">
+          <MicroSuitegyPanel
+            accountAddress={accountAddress}
+            configState="ready"
+            digest={undefined}
+            error={error}
+            isMintEnabled
+            isMintPending={false}
+            mintRateText="1,000 MSUI / SUI"
+            onMint={handleStrategyMint}
+            totalMintedText="-- MSUI"
+            treasurySuiText="-- SUI"
+            walletMsuiText="-- MSUI"
           />
         </div>
       </main>

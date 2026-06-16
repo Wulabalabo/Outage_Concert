@@ -157,6 +157,23 @@ describe("DappExperience", () => {
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
   });
 
+  it("lets returning visitors open chapter 3 and return to Outage Control Console", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    expect(screen.getByRole("region", { name: "Micro SUItegy control panel" })).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 03 / Micro SUItegy");
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" }));
+
+    expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
+  });
+
   it("uses the same left-title-right header layout on chapter 2", async () => {
     window.localStorage.setItem("outage_chronicles_has_visited", "1");
     const { default: DappExperience } = await import("./dapp-experience");

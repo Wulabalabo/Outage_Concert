@@ -48,7 +48,7 @@ describe("ChapterMap", () => {
     expect(screen.getByText("Chapter 02")).toBeInTheDocument();
     expect(screen.getByText("投票中")).toBeInTheDocument();
     expect(screen.getByText("Chapter 03")).toBeInTheDocument();
-    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.getByText("Micro SUItegy")).toBeInTheDocument();
     expect(screen.getByTestId("chapter-map-risk-notice")).toHaveTextContent("没有项目方，只有一个开发者");
     expect(screen.getByTestId("chapter-map-risk-notice")).toHaveTextContent("不构成任何金融或投资建议");
   });
@@ -68,7 +68,7 @@ describe("ChapterMap", () => {
     expect(screen.getByLabelText("Chapter 2 thumbnail")).toHaveClass("grid", "place-items-center");
     expect(screen.getByLabelText("Chapter 3 thumbnail")).toHaveClass("grid", "place-items-center");
     expect(screen.getByTestId("chapter-2-status-light")).toHaveAttribute("data-state", "live");
-    expect(screen.getByTestId("chapter-3-status-light")).toHaveAttribute("data-state", "locked");
+    expect(screen.getByTestId("chapter-3-status-light")).toHaveAttribute("data-state", "live");
   });
 
   it("uses the chapter vote video for the Chapter 2 thumbnail", () => {
@@ -106,7 +106,7 @@ describe("ChapterMap", () => {
     expect(screen.getByRole("button", { name: /停机演唱会/i })).toHaveClass("motion-safe:hover:-translate-y-1");
   });
 
-  it("routes only unlocked chapter cards", () => {
+  it("routes all open chapter cards", () => {
     const onOpenChapter = vi.fn();
     render(<ChapterMap hasSft={false} onOpenChapter={onOpenChapter} />);
 
@@ -116,8 +116,9 @@ describe("ChapterMap", () => {
     fireEvent.click(screen.getByRole("button", { name: /脑洞投票/i }));
     expect(onOpenChapter).toHaveBeenCalledWith("vote");
 
-    expect(screen.queryByRole("button", { name: /Classified Incident/i })).toBeNull();
-    expect(screen.getByText("Classified Incident")).toBeInTheDocument();
-    expect(screen.getByText("Classified Incident").closest("article")).not.toHaveClass("motion-safe:hover:-translate-y-1");
+    fireEvent.click(screen.getByRole("button", { name: /Micro SUItegy/i }));
+    expect(onOpenChapter).toHaveBeenCalledWith("strategy");
+
+    expect(screen.getByRole("button", { name: /Micro SUItegy/i })).toHaveClass("motion-safe:hover:-translate-y-1");
   });
 });
