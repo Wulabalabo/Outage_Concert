@@ -8,7 +8,7 @@ import {
   type VoteMessage,
 } from "@/lib/polls/signing";
 import { getVotesDb } from "@/lib/server/d1";
-import { createServerSuiClient, walletHasOutageSft } from "@/lib/server/holder";
+import { createServerSuiClient, walletHasMsui, walletHasOutageSft } from "@/lib/server/holder";
 import { getChapterVotePollWithAdminState } from "@/lib/server/poll-state";
 import {
   aggregateSignalVotes,
@@ -17,6 +17,7 @@ import {
   recordSignalVote,
   recordVote,
 } from "@/lib/server/vote-store";
+import { microSuitegyConfig } from "@/lib/sui/micro-suitegy-config";
 import { dappConfig } from "@/lib/sui/config";
 
 type VoteRouteContext = {
@@ -115,17 +116,30 @@ export async function POST(request: Request, context: VoteRouteContext) {
       return NextResponse.json({ error: "Dapp deployment is not configured." }, { status: 500 });
     }
 
+    if (!microSuitegyConfig.isConfigured) {
+      return NextResponse.json({ error: "Micro SUItegy deployment is not configured." }, { status: 500 });
+    }
+
     let hasSft: boolean;
+    let hasMsui: boolean;
 
     try {
-      hasSft = await walletHasOutageSft(
-        createServerSuiClient(dappConfig.network),
-        walletAddress,
-        dappConfig.packageId,
-      );
+      const suiClient = createServerSuiClient(dappConfig.network);
+
+      [hasSft, hasMsui] = await Promise.all([
+        walletHasOutageSft(suiClient, walletAddress, dappConfig.packageId),
+        walletHasMsui(suiClient, walletAddress, microSuitegyConfig.msuiCoinType),
+      ]);
     } catch (error) {
       console.error("[signal-vote] Failed to verify holder status", error);
       return NextResponse.json({ error: "Failed to verify holder status." }, { status: 503 });
+    }
+
+    if (!hasMsui && !hasSft) {
+      return NextResponse.json(
+        { error: "MSUI or Outage SFT holder status is required to submit this signal." },
+        { status: 403 },
+      );
     }
 
     const weight = hasSft ? 100 : 1;

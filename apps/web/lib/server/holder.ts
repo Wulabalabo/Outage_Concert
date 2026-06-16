@@ -37,6 +37,20 @@ export async function walletHasOutageSft(
   return (response.data ?? []).length > 0;
 }
 
+export async function walletHasMsui(
+  client: SuiOwnedObjectClient,
+  walletAddress: string,
+  msuiCoinType: string,
+) {
+  const response = await client.getOwnedObjects({
+    owner: walletAddress,
+    filter: { StructType: `0x2::coin::Coin<${msuiCoinType}>` },
+    limit: 1,
+  });
+
+  return (response.data ?? []).length > 0;
+}
+
 export async function walletOwnsAdminCap(
   client: SuiObjectOwnerClient,
   walletAddress: string,

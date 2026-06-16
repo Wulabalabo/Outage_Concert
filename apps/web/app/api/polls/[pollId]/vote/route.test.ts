@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   recordSignalVote: vi.fn(),
   recordVote: vi.fn(),
   createServerSuiClient: vi.fn(() => ({ client: true })),
+  walletHasMsui: vi.fn().mockResolvedValue(true),
   walletHasOutageSft: vi.fn().mockResolvedValue(true),
 }));
 
@@ -35,6 +36,19 @@ vi.mock("@/lib/sui/config", () => ({
     mintConfigId: "0xconfig",
     adminCapId: "0xadmin",
     defaultMintImagePath: "nft.png",
+    missing: [],
+  },
+}));
+
+vi.mock("@/lib/sui/micro-suitegy-config", () => ({
+  microSuitegyConfig: {
+    isConfigured: true,
+    network: "testnet",
+    packageId: "0xmsui",
+    reserveStateId: "0xreserve",
+    treasuryVaultId: "0xvault",
+    adminCapId: "0xmsui-admin",
+    msuiCoinType: "0xmsui::msui::MSUI",
     missing: [],
   },
 }));
@@ -87,6 +101,7 @@ vi.mock("@/lib/server/vote-store", () => ({
 
 vi.mock("@/lib/server/holder", () => ({
   createServerSuiClient: mocks.createServerSuiClient,
+  walletHasMsui: mocks.walletHasMsui,
   walletHasOutageSft: mocks.walletHasOutageSft,
 }));
 
@@ -147,6 +162,7 @@ describe("POST /api/polls/[pollId]/vote", () => {
     mocks.verifyPersonalMessageSignature.mockResolvedValue({
       toSuiAddress: () => "0xabc",
     });
+    mocks.walletHasMsui.mockResolvedValue(true);
     mocks.walletHasOutageSft.mockResolvedValue(true);
     mocks.getPollAdminState.mockResolvedValue(null);
     mocks.listEffectiveSignalVotes.mockResolvedValue([
@@ -435,6 +451,62 @@ describe("POST /api/polls/[pollId]/vote", () => {
       }),
     );
     expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("lets Outage SFT holders submit proposal signals even without MSUI", async () => {
+    mocks.walletHasMsui.mockResolvedValue(false);
+    mocks.walletHasOutageSft.mockResolvedValue(true);
+    const message = createValidProposalSignalMessage();
+
+    const response = await POST(
+      createRequest({ message, signature: "signature" }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.recordSignalVote).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({
+        weight: 100,
+        hasSft: true,
+      }),
+    );
+  });
+
+  it("lets MSUI holders submit proposal signals without the Outage SFT boost", async () => {
+    mocks.walletHasMsui.mockResolvedValue(true);
+    mocks.walletHasOutageSft.mockResolvedValue(false);
+    const message = createValidProposalSignalMessage();
+
+    const response = await POST(
+      createRequest({ message, signature: "signature" }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.recordSignalVote).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({
+        weight: 1,
+        hasSft: false,
+      }),
+    );
+  });
+
+  it("rejects proposal signals from wallets without MSUI or an Outage SFT", async () => {
+    mocks.walletHasMsui.mockResolvedValue(false);
+    mocks.walletHasOutageSft.mockResolvedValue(false);
+
+    const response = await POST(
+      createRequest({ message: createValidProposalSignalMessage(), signature: "signature" }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "MSUI or Outage SFT holder status is required to submit this signal.",
+    });
+    expect(mocks.recordSignalVote).not.toHaveBeenCalled();
   });
 
   it("returns 400 when the request option does not match the signed proposal option", async () => {
