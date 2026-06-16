@@ -12,6 +12,20 @@ const packageId = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const reserveStateId = "0x1111111111111111111111111111111111111111111111111111111111111111";
 const treasuryVaultId = "0x2222222222222222222222222222222222222222222222222222222222222222";
 const adminCapId = "0x3333333333333333333333333333333333333333333333333333333333333333";
+const invalidPositiveU64Values = [
+  0,
+  0n,
+  "0",
+  -1,
+  -1n,
+  "-1",
+  1.5,
+  "1.5",
+  "1e3",
+  "0x10",
+  Number.MAX_SAFE_INTEGER + 1,
+  "18446744073709551616",
+];
 
 function transactionData(tx: { getData: () => unknown }) {
   return tx.getData() as {
@@ -25,6 +39,15 @@ function objectIds(tx: { getData: () => unknown }) {
     .map((input) => input.UnresolvedObject)
     .filter(Boolean)
     .map((object) => (object as { objectId: string }).objectId);
+}
+
+function pureU64Values(tx: { getData: () => unknown }) {
+  return transactionData(tx).inputs
+    .map((input) => input.Pure)
+    .filter(Boolean)
+    .map((pure) => Buffer.from((pure as { bytes: string }).bytes, "base64"))
+    .filter((bytes) => bytes.length === 8)
+    .map((bytes) => bytes.readBigUInt64LE());
 }
 
 describe("Micro SUItegy transaction targets", () => {
@@ -52,6 +75,7 @@ describe("buildMsuiMintTransaction", () => {
     const data = transactionData(tx);
 
     expect(objectIds(tx)).toEqual([reserveStateId, treasuryVaultId]);
+    expect(pureU64Values(tx)).toEqual([1_000_000_000n]);
     expect(data.commands).toEqual([
       {
         SplitCoins: {
@@ -76,6 +100,31 @@ describe("buildMsuiMintTransaction", () => {
       },
     ]);
   });
+
+  it("accepts a large decimal string amount", () => {
+    const tx = buildMsuiMintTransaction({
+      packageId,
+      reserveStateId,
+      treasuryVaultId,
+      amountMist: "18446744073709551615",
+    });
+
+    expect(pureU64Values(tx)).toEqual([18_446_744_073_709_551_615n]);
+  });
+
+  it.each(invalidPositiveU64Values)(
+    "rejects invalid mint amount %s",
+    (amountMist) => {
+      expect(() =>
+        buildMsuiMintTransaction({
+          packageId,
+          reserveStateId,
+          treasuryVaultId,
+          amountMist,
+        }),
+      ).toThrow(RangeError);
+    },
+  );
 });
 
 describe("buildSetMsuiMintEnabledTransaction", () => {
@@ -119,6 +168,7 @@ describe("buildSetMsuiMintRateTransaction", () => {
     const data = transactionData(tx);
 
     expect(objectIds(tx)).toEqual([adminCapId, reserveStateId]);
+    expect(pureU64Values(tx)).toEqual([1_500n]);
     expect(data.commands).toEqual([
       {
         MoveCall: {
@@ -136,4 +186,40 @@ describe("buildSetMsuiMintRateTransaction", () => {
       },
     ]);
   });
+
+  it("accepts a large decimal string mint rate", () => {
+    const tx = buildSetMsuiMintRateTransaction({
+      packageId,
+      adminCapId,
+      reserveStateId,
+      mintRateMsuiPerSui: "18446744073709551615",
+    });
+
+    expect(pureU64Values(tx)).toEqual([18_446_744_073_709_551_615n]);
+  });
+
+  it("accepts a bigint mint rate", () => {
+    const tx = buildSetMsuiMintRateTransaction({
+      packageId,
+      adminCapId,
+      reserveStateId,
+      mintRateMsuiPerSui: 2_000n,
+    });
+
+    expect(pureU64Values(tx)).toEqual([2_000n]);
+  });
+
+  it.each(invalidPositiveU64Values)(
+    "rejects invalid mint rate %s",
+    (mintRateMsuiPerSui) => {
+      expect(() =>
+        buildSetMsuiMintRateTransaction({
+          packageId,
+          adminCapId,
+          reserveStateId,
+          mintRateMsuiPerSui,
+        }),
+      ).toThrow(RangeError);
+    },
+  );
 });
