@@ -506,10 +506,6 @@ function DappSurface() {
     [accountAddress, dAppKit, loadPollResults],
   );
 
-  const handleStrategyMint = useCallback(() => {
-    setError("Micro SUItegy mint execution is not wired yet.");
-  }, []);
-
   if (activeChapter === "map") {
     return (
       <ChapterMap
@@ -561,13 +557,13 @@ function DappSurface() {
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-5 sm:px-7">
           <MicroSuitegyPanel
             accountAddress={accountAddress}
-            configState="ready"
+            configState="missing"
             digest={undefined}
-            error={error}
-            isMintEnabled
+            error={undefined}
+            isMintEnabled={false}
             isMintPending={false}
             mintRateText="1,000 MSUI / SUI"
-            onMint={handleStrategyMint}
+            onMint={() => undefined}
             totalMintedText="-- MSUI"
             treasurySuiText="-- SUI"
             walletMsuiText="-- MSUI"

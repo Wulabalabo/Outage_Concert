@@ -3,8 +3,12 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const mockCurrentAccount = vi.hoisted(() => ({
+  value: null as null | { address: string },
+}));
+
 vi.mock("@mysten/dapp-kit-react", () => ({
-  useCurrentAccount: () => null,
+  useCurrentAccount: () => mockCurrentAccount.value,
   useCurrentClient: () => ({ getObject: vi.fn() }),
   useDAppKit: () => ({ signAndExecuteTransaction: vi.fn(), signPersonalMessage: vi.fn() }),
 }));
@@ -37,6 +41,7 @@ vi.mock("@/components/chapter-page-header", () => ({
 
 beforeEach(() => {
   window.localStorage.clear();
+  mockCurrentAccount.value = null;
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue({
@@ -167,11 +172,45 @@ describe("DappExperience", () => {
 
     expect(screen.getByRole("region", { name: "Micro SUItegy control panel" })).toBeInTheDocument();
     expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 03 / Micro SUItegy");
+    expect(screen.getByText("Setup required")).toBeInTheDocument();
+    expect(screen.getByText("Micro SUItegy config is not deployed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" }));
 
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
+  });
+
+  it("keeps chapter 3 mint offline without leaking errors into other chapters", async () => {
+    mockCurrentAccount.value = { address: "0x123" };
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    const amountInput = screen.getByLabelText("SUI amount");
+    const mintButton = screen.getByRole("button", { name: "Mint MSUI" });
+    expect(amountInput).toBeDisabled();
+    expect(mintButton).toBeDisabled();
+
+    fireEvent.click(mintButton);
+
+    expect(screen.queryByText("Micro SUItegy mint execution is not wired yet.")).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" }));
+    fireEvent.click(await screen.findByRole("button", { name: /停机演唱会/i }));
+
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("第一章 / 停机演唱会");
+    expect(screen.queryByText("Micro SUItegy mint execution is not wired yet.")).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId("header-menu")).getByRole("button", { name: "章节" }));
+    fireEvent.click(await screen.findByRole("button", { name: /脑洞投票/i }));
+
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("第二章 / 脑洞投票");
+    expect(screen.queryByText("Micro SUItegy mint execution is not wired yet.")).not.toBeInTheDocument();
   });
 
   it("uses the same left-title-right header layout on chapter 2", async () => {
