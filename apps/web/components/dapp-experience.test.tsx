@@ -396,7 +396,7 @@ describe("DappExperience", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
     const metrics = await screen.findByTestId("micro-suitegy-metrics");
-    expect(within(metrics).getByText("123.450000000 SUI")).toBeInTheDocument();
+    expect(within(metrics).getByText("123.45 SUI")).toBeInTheDocument();
     expect(within(metrics).getByText("2.5 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("7 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("1,500 MSUI / SUI")).toBeInTheDocument();
@@ -439,6 +439,133 @@ describe("DappExperience", () => {
     expect(
       mockSuiClient.listOwnedObjects.mock.calls.filter(([call]) => call.type === "0x2::kiosk::Kiosk" || call.type?.includes("outage")),
     ).toHaveLength(outageOwnedCallsBeforeMint);
+  });
+
+  it("sums wallet MSUI balance across all owned coin pages", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockSuiClient.getObject.mockImplementation(({ objectId }: { objectId: string }) => {
+      if (objectId === "0xreserve") {
+        return Promise.resolve(reserveStateResponse());
+      }
+
+      if (objectId === "0xvault") {
+        return Promise.resolve(treasuryVaultResponse());
+      }
+
+      return Promise.resolve({ data: null });
+    });
+    mockSuiClient.listOwnedObjects.mockImplementation(({ cursor, type }: { cursor?: string | null; type?: string }) => {
+      if (type !== "0x2::coin::Coin<0xmsuipackage::msui::MSUI>") {
+        return Promise.resolve({ objects: [] });
+      }
+
+      if (!cursor) {
+        return Promise.resolve({ objects: [msuiCoinResponse("1000000000")], hasNextPage: true, cursor: "page-2" });
+      }
+
+      if (cursor === "page-2") {
+        return Promise.resolve({ objects: [msuiCoinResponse("2500000000")], hasNextPage: true, cursor: "page-3" });
+      }
+
+      return Promise.resolve({ objects: [msuiCoinResponse("3500000000")], hasNextPage: false, cursor: null });
+    });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    const metrics = await screen.findByTestId("micro-suitegy-metrics");
+    expect(within(metrics).getByText("7 MSUI")).toBeInTheDocument();
+    expect(
+      mockSuiClient.listOwnedObjects.mock.calls
+        .filter(([call]) => call.type === "0x2::coin::Coin<0xmsuipackage::msui::MSUI>")
+        .map(([call]) => call.cursor ?? null),
+    ).toEqual([null, "page-2", "page-3"]);
+  });
+
+  it("keeps reserve and treasury ready when wallet MSUI balance parsing fails", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockSuiClient.getObject.mockImplementation(({ objectId }: { objectId: string }) => {
+      if (objectId === "0xreserve") {
+        return Promise.resolve(reserveStateResponse());
+      }
+
+      if (objectId === "0xvault") {
+        return Promise.resolve(treasuryVaultResponse());
+      }
+
+      return Promise.resolve({ data: null });
+    });
+    mockSuiClient.listOwnedObjects.mockResolvedValue({
+      objects: [
+        {
+          data: {
+            content: {
+              dataType: "moveObject",
+              type: "0x2::coin::Coin<0xmsuipackage::msui::MSUI>",
+              fields: { balance: "not-a-number" },
+            },
+          },
+        },
+      ],
+    });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    const metrics = await screen.findByTestId("micro-suitegy-metrics");
+    expect(screen.getByText("Mint open")).toBeInTheDocument();
+    expect(screen.queryByText("Setup required")).not.toBeInTheDocument();
+    expect(within(metrics).getByText("123.45 SUI")).toBeInTheDocument();
+    expect(within(metrics).getByText("2.5 MSUI")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Owned MSUI coin balance was not returned as readable coin objects.");
+    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+  });
+
+  it("accepts fractional SUI amounts without a leading zero", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads();
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByText("1,500 MSUI / SUI");
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: ".5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
+
+    await screen.findByText("Digest: defaultDigest");
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Enter a positive SUI amount with up to 9 decimal places.")).not.toBeInTheDocument();
+  });
+
+  it("keeps mint retry enabled after an MSUI signing failure", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads();
+    mockDAppKit.signAndExecuteTransaction.mockRejectedValueOnce(new Error("Wallet rejected"));
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByText("1,500 MSUI / SUI");
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wallet rejected");
+    expect(screen.getByText("Mint open")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeEnabled();
   });
 
   it("scopes Micro SUItegy read failures to chapter 3", async () => {

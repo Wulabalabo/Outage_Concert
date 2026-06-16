@@ -72,19 +72,23 @@ function formatSuiMist(value: bigint) {
   const whole = value / 1_000_000_000n;
   const fraction = value % 1_000_000_000n;
 
-  return `${whole}.${fraction.toString().padStart(9, "0")}`;
+  if (fraction === 0n) {
+    return whole.toString();
+  }
+
+  return `${whole}.${fraction.toString().padStart(9, "0").replace(/0+$/, "")}`;
 }
 
 function parseSuiAmountToMist(value: string) {
   const trimmed = value.trim();
-  const match = trimmed.match(/^(\d+)(?:\.(\d{1,9}))?$/);
+  const match = trimmed.match(/^(?:(\d+)(?:\.(\d{1,9}))?|\.(\d{1,9}))$/);
 
   if (!match) {
     throw new Error("Enter a positive SUI amount with up to 9 decimal places.");
   }
 
-  const whole = BigInt(match[1]);
-  const fraction = BigInt((match[2] ?? "").padEnd(9, "0"));
+  const whole = BigInt(match[1] ?? "0");
+  const fraction = BigInt((match[2] ?? match[3] ?? "").padEnd(9, "0"));
   const mist = whole * 1_000_000_000n + fraction;
 
   if (mist <= 0n) {
@@ -339,19 +343,34 @@ function DappSurface() {
         return;
       }
 
-      const ownedMsuiObjects = await client.listOwnedObjects({
-        owner: accountAddress,
-        type: `0x2::coin::Coin<${msuiDeployment.msuiCoinType}>`,
-        include: { json: true },
-        limit: 50,
-      });
-      const walletBalance = findOwnedMsuiCoinBalance(ownedMsuiObjects.objects, msuiDeployment.msuiCoinType);
+      try {
+        const ownedMsuiObjects = [];
+        let cursor: string | null | undefined;
 
-      if (walletBalance === null) {
-        throw new Error("Owned MSUI coin balance was not returned as readable coin objects.");
+        do {
+          const ownedMsuiPage = await client.listOwnedObjects({
+            owner: accountAddress,
+            type: `0x2::coin::Coin<${msuiDeployment.msuiCoinType}>`,
+            include: { json: true },
+            limit: 50,
+            cursor,
+          });
+
+          ownedMsuiObjects.push(...ownedMsuiPage.objects);
+          cursor = ownedMsuiPage.hasNextPage ? ownedMsuiPage.cursor : null;
+        } while (cursor);
+
+        const walletBalance = findOwnedMsuiCoinBalance(ownedMsuiObjects, msuiDeployment.msuiCoinType);
+
+        if (walletBalance === null) {
+          throw new Error("Owned MSUI coin balance was not returned as readable coin objects.");
+        }
+
+        setMsuiWalletBalance(walletBalance);
+      } catch (walletError) {
+        setMsuiWalletBalance(null);
+        setMsuiError(getErrorMessage(walletError));
       }
-
-      setMsuiWalletBalance(walletBalance);
     } catch (refreshError) {
       setMsuiReserve(null);
       setMsuiTreasury(null);
@@ -709,7 +728,7 @@ function DappSurface() {
             configState={msuiDeployment && msuiReserve && msuiTreasury ? "ready" : "missing"}
             digest={msuiDigest}
             error={msuiError}
-            isMintEnabled={Boolean(msuiReserve?.mintEnabled && !msuiError)}
+            isMintEnabled={Boolean(msuiReserve?.mintEnabled)}
             isMintPending={isMsuiMinting}
             mintRateText={
               msuiReserve ? `${msuiReserve.mintRateMsuiPerSui.toLocaleString("en-US")} MSUI / SUI` : "1,000 MSUI / SUI"
