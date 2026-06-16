@@ -8,7 +8,7 @@ const REQUIRED_KEYS = [
   "NEXT_PUBLIC_MSUI_COIN_TYPE",
 ] as const;
 
-export type MicroSuitegyEnv = Partial<Record<(typeof REQUIRED_KEYS)[number] | "NEXT_PUBLIC_SUI_NETWORK", string>>;
+export type MicroSuitegyEnv = Record<string, string | undefined>;
 
 export type MicroSuitegyConfig =
   | {
