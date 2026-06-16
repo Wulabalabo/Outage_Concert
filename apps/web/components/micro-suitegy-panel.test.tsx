@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MicroSuitegyPanel } from "./micro-suitegy-panel";
 
 const defaultProps = {
@@ -20,6 +20,26 @@ function renderPanel(overrides: Partial<ComponentProps<typeof MicroSuitegyPanel>
 }
 
 describe("MicroSuitegyPanel", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          proposal: {
+            id: "micro-suitegy-accumulation-signal",
+            status: "signal-only",
+            options: [],
+          },
+        }),
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("shows the setup state when Micro SUItegy is not configured", () => {
     renderPanel({ configState: "missing", isMintEnabled: false });
 
@@ -83,6 +103,92 @@ describe("MicroSuitegyPanel", () => {
     }
     expect(governance).toHaveTextContent("Holder signals only");
     expect(governance).not.toHaveTextContent(/automatic execution/i);
+  });
+
+  it("renders all proposal lifecycle states without implying automatic execution for signal-only items", () => {
+    renderPanel({
+      accountAddress: "0xabc",
+      signalProposals: [
+        { id: "signal", title: "signal-only item", status: "signal-only" },
+        { id: "queued", title: "queued item", status: "queued" },
+        { id: "executed", title: "executed item", status: "executed" },
+        { id: "rejected", title: "rejected item", status: "rejected" },
+      ],
+    });
+
+    const governance = screen.getByTestId("micro-suitegy-governance");
+    expect(governance).toHaveTextContent("signal-only");
+    expect(governance).toHaveTextContent("queued");
+    expect(governance).toHaveTextContent("executed");
+    expect(governance).toHaveTextContent("rejected");
+    expect(within(governance).getByText("signal-only item").closest("li")).not.toHaveTextContent(
+      /automatic execution/i,
+    );
+  });
+
+  it("loads backend proposal options when available", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          proposal: {
+            id: "micro-suitegy-accumulation-signal",
+            status: "queued",
+            options: [
+              { id: "continue_accumulation", title: "continue accumulation from backend" },
+              { id: "pause_issuance", title: "pause issuance from backend" },
+            ],
+          },
+        }),
+      }),
+    );
+
+    renderPanel({ accountAddress: "0xabc", signalProposalId: "micro-suitegy-accumulation-signal" });
+
+    expect(await screen.findByText("continue accumulation from backend")).toBeInTheDocument();
+    expect(screen.getByText("pause issuance from backend")).toBeInTheDocument();
+    expect(screen.getAllByText("queued")).toHaveLength(2);
+  });
+
+  it("falls back to static research proposals and shows a compact warning when backend proposals fail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({ error: "D1 unavailable" }),
+      }),
+    );
+
+    renderPanel({ accountAddress: "0xabc", signalProposalId: "micro-suitegy-accumulation-signal" });
+
+    expect(await screen.findByRole("status", { name: "Signal status" })).toHaveTextContent(
+      "Signal backend unavailable; showing research defaults.",
+    );
+    expect(screen.getByText("continue accumulation")).toBeInTheDocument();
+    expect(screen.getByText("pause issuance")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+  });
+
+  it("falls back to static research proposals when the backend returns no proposal list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          proposal: {
+            id: "micro-suitegy-accumulation-signal",
+            status: "signal-only",
+            options: [],
+          },
+        }),
+      }),
+    );
+
+    renderPanel({ accountAddress: "0xabc", signalProposalId: "micro-suitegy-accumulation-signal" });
+
+    await waitFor(() => expect(screen.getByText("continue accumulation")).toBeInTheDocument());
+    expect(screen.queryByRole("status", { name: "Signal status" })).not.toBeInTheDocument();
   });
 
   it("estimates MSUI for one SUI and submits the current amount", () => {

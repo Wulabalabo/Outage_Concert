@@ -1,4 +1,5 @@
 export const CHAPTER_2_POLL_ID = "chapter-2-next-signal";
+export const MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID = "micro-suitegy-accumulation-signal";
 
 export type PollOptionId =
   | "beg_for_liquidity"
@@ -12,6 +13,22 @@ export type PollOption = {
   title: string;
   joke: string;
   signal: string;
+};
+
+export type SignalProposalStatus = "signal-only" | "queued" | "executed" | "rejected";
+
+export type SignalProposalOption = {
+  id: string;
+  title: string;
+  signal: string;
+};
+
+export type SignalProposal = {
+  id: string;
+  title: string;
+  summary: string;
+  status: SignalProposalStatus;
+  options: SignalProposalOption[];
 };
 
 export type ChapterVotePoll = {
@@ -57,6 +74,44 @@ export const CHAPTER_2_OPTIONS: PollOption[] = [
   },
 ];
 
+export const MICRO_SUITEGY_SIGNAL_OPTIONS: SignalProposalOption[] = [
+  {
+    id: "continue_accumulation",
+    title: "continue accumulation",
+    signal: "Keep minting open and continue public SUI accumulation.",
+  },
+  {
+    id: "pause_issuance",
+    title: "pause issuance",
+    signal: "Signal that new MSUI issuance should pause for review.",
+  },
+  {
+    id: "buyback_burn_research",
+    title: "buyback/burn research",
+    signal: "Open research into a future buyback or burn module.",
+  },
+  {
+    id: "keep_2x_disabled",
+    title: "keep 2x disabled",
+    signal: "Keep the risk sleeve disabled during the MVP.",
+  },
+  {
+    id: "research_2x_activation",
+    title: "research 2x activation",
+    signal: "Research a capped future 2x SUI risk sleeve.",
+  },
+];
+
+export const SIGNAL_PROPOSALS: SignalProposal[] = [
+  {
+    id: MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID,
+    title: "Micro SUItegy accumulation signal",
+    summary: "Non-binding holder signal for the Chapter 3 SUI accumulation policy backlog.",
+    status: "signal-only",
+    options: MICRO_SUITEGY_SIGNAL_OPTIONS,
+  },
+];
+
 export function getChapterVotePoll(now = new Date()): ChapterVotePoll {
   const closesAt =
     process.env.NEXT_PUBLIC_CHAPTER_2_POLL_CLOSES_AT || "2026-06-21T15:59:59.000Z";
@@ -74,6 +129,20 @@ export function getChapterVotePoll(now = new Date()): ChapterVotePoll {
 
 export function isPollOptionId(value: unknown): value is PollOptionId {
   return typeof value === "string" && CHAPTER_2_OPTIONS.some((option) => option.id === value);
+}
+
+export function getSignalProposal(proposalId: string): SignalProposal | undefined {
+  return SIGNAL_PROPOSALS.find((proposal) => proposal.id === proposalId);
+}
+
+export function isSignalProposalId(value: unknown): value is string {
+  return typeof value === "string" && Boolean(getSignalProposal(value));
+}
+
+export function isProposalOptionId(proposalId: string, optionId: unknown): optionId is string {
+  const proposal = getSignalProposal(proposalId);
+
+  return typeof optionId === "string" && Boolean(proposal?.options.some((option) => option.id === optionId));
 }
 
 export function isPollOpen(poll: Pick<ChapterVotePoll, "closesAt">, now = new Date()) {

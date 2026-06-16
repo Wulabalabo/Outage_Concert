@@ -24,6 +24,18 @@ export type RecordVoteInput = {
   now: string;
 };
 
+export type RecordSignalVoteInput = {
+  proposalId: string;
+  walletAddress: string;
+  optionId: string;
+  weight: 1 | 100;
+  hasSft: boolean;
+  nonce: string;
+  signature: string;
+  signedMessage: string;
+  now: string;
+};
+
 export type PollAdminAction = "close" | "reopen";
 
 export type PollAdminState = {
@@ -46,6 +58,35 @@ type VoteRow = {
   option_id: PollOptionId;
   weight: number;
   has_sft: number;
+};
+
+type SignalVoteRow = {
+  wallet_address: string;
+  option_id: string;
+  weight: number;
+  has_sft: number;
+};
+
+export type EffectiveSignalVote = {
+  optionId: string;
+  walletAddress: string;
+  weight: 1 | 100;
+  hasSft: boolean;
+};
+
+export type SignalOptionResult = {
+  rawVoteCount: number;
+  weightedVoteCount: number;
+  holderVoteCount: number;
+  publicVoteCount: number;
+};
+
+export type SignalVoteResults = {
+  byOption: Record<string, SignalOptionResult>;
+  totalRawVotes: number;
+  totalWeightedVotes: number;
+  totalHolderVotes: number;
+  totalPublicVotes: number;
 };
 
 type PollAdminStateRow = {
@@ -75,7 +116,9 @@ export function isDuplicateVoteError(error: unknown) {
   return (
     error.name === "DuplicateVoteError" ||
     /UNIQUE constraint failed/i.test(error.message) &&
-      /vote_events\.(poll_id|wallet_address|nonce)/i.test(error.message)
+      /(vote_events\.(poll_id|wallet_address|nonce)|signal_vote_events\.(proposal_id|wallet_address|nonce))/i.test(
+        error.message,
+      )
   );
 }
 
@@ -152,6 +195,124 @@ export async function listEffectiveVotes(db: D1DatabaseLike, pollId: string): Pr
     weight: row.weight === 100 ? 100 : 1,
     hasSft: row.has_sft === 1,
   }));
+}
+
+export async function recordSignalVote(db: D1DatabaseLike, input: RecordSignalVoteInput) {
+  const insertEvent = db
+    .prepare(
+      `INSERT INTO signal_vote_events (
+        proposal_id, wallet_address, option_id, weight, has_sft, nonce, signature, signed_message, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      input.proposalId,
+      input.walletAddress.toLowerCase(),
+      input.optionId,
+      input.weight,
+      input.hasSft ? 1 : 0,
+      input.nonce,
+      input.signature,
+      input.signedMessage,
+      input.now,
+    );
+
+  const upsertVote = db
+    .prepare(
+      `INSERT INTO signal_votes (
+        proposal_id, wallet_address, option_id, weight, has_sft, nonce, signature, signed_message, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(proposal_id, wallet_address) DO UPDATE SET
+        option_id = excluded.option_id,
+        weight = excluded.weight,
+        has_sft = excluded.has_sft,
+        nonce = excluded.nonce,
+        signature = excluded.signature,
+        signed_message = excluded.signed_message,
+        updated_at = excluded.updated_at`,
+    )
+    .bind(
+      input.proposalId,
+      input.walletAddress.toLowerCase(),
+      input.optionId,
+      input.weight,
+      input.hasSft ? 1 : 0,
+      input.nonce,
+      input.signature,
+      input.signedMessage,
+      input.now,
+      input.now,
+    );
+
+  try {
+    await db.batch([insertEvent, upsertVote]);
+  } catch (error) {
+    if (isDuplicateVoteError(error)) {
+      throw new DuplicateVoteError();
+    }
+
+    throw error;
+  }
+}
+
+export async function listEffectiveSignalVotes(
+  db: D1DatabaseLike,
+  proposalId: string,
+): Promise<EffectiveSignalVote[]> {
+  const response = await db
+    .prepare(
+      `SELECT wallet_address, option_id, weight, has_sft
+       FROM signal_votes
+       WHERE proposal_id = ?`,
+    )
+    .bind(proposalId)
+    .all<SignalVoteRow>();
+
+  return (response.results ?? []).map((row) => ({
+    walletAddress: row.wallet_address,
+    optionId: row.option_id,
+    weight: row.weight === 100 ? 100 : 1,
+    hasSft: row.has_sft === 1,
+  }));
+}
+
+function emptySignalOptionResult(): SignalOptionResult {
+  return {
+    rawVoteCount: 0,
+    weightedVoteCount: 0,
+    holderVoteCount: 0,
+    publicVoteCount: 0,
+  };
+}
+
+export function aggregateSignalVotes(votes: EffectiveSignalVote[]): SignalVoteResults {
+  const results: SignalVoteResults = {
+    byOption: {},
+    totalRawVotes: 0,
+    totalWeightedVotes: 0,
+    totalHolderVotes: 0,
+    totalPublicVotes: 0,
+  };
+
+  for (const vote of votes) {
+    const optionResult = results.byOption[vote.optionId] ?? emptySignalOptionResult();
+
+    optionResult.rawVoteCount += 1;
+    optionResult.weightedVoteCount += vote.weight;
+
+    if (vote.hasSft) {
+      optionResult.holderVoteCount += 1;
+      results.totalHolderVotes += 1;
+    } else {
+      optionResult.publicVoteCount += 1;
+      results.totalPublicVotes += 1;
+    }
+
+    results.totalRawVotes += 1;
+    results.totalWeightedVotes += vote.weight;
+    results.byOption[vote.optionId] = optionResult;
+  }
+
+  return results;
 }
 
 export async function getPollAdminState(

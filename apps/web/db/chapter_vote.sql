@@ -54,3 +54,45 @@ CREATE TABLE IF NOT EXISTS poll_admin_state (
   updated_by TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS signal_proposals (
+  proposal_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('signal-only', 'queued', 'executed', 'rejected')),
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS signal_votes (
+  proposal_id TEXT NOT NULL,
+  wallet_address TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  weight INTEGER NOT NULL CHECK (weight IN (1, 100)),
+  has_sft INTEGER NOT NULL CHECK (has_sft IN (0, 1)),
+  nonce TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  signed_message TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (proposal_id, wallet_address)
+);
+
+CREATE TABLE IF NOT EXISTS signal_vote_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  proposal_id TEXT NOT NULL,
+  wallet_address TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  weight INTEGER NOT NULL CHECK (weight IN (1, 100)),
+  has_sft INTEGER NOT NULL CHECK (has_sft IN (0, 1)),
+  nonce TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  signed_message TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_signal_votes_proposal_id ON signal_votes (proposal_id);
+CREATE INDEX IF NOT EXISTS idx_signal_vote_events_proposal_id ON signal_vote_events (proposal_id);
+CREATE INDEX IF NOT EXISTS idx_signal_vote_events_wallet ON signal_vote_events (proposal_id, wallet_address);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_signal_vote_events_nonce
+  ON signal_vote_events (proposal_id, wallet_address, nonce);

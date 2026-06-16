@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  createProposalSignalVoteMessage,
   createPollAdminMessage,
   createVoteMessage,
+  parseProposalSignalVoteMessage,
   parsePollAdminMessage,
   parseVoteMessage,
 } from "./signing";
@@ -144,5 +146,78 @@ describe("poll admin signing message", () => {
     expect(() => parsePollAdminMessage(message, new Date("2026-06-06T08:01:00.000Z"))).toThrow(
       "Poll admin message fields are invalid.",
     );
+  });
+});
+
+describe("proposal signal signing message", () => {
+  it("creates and parses a Micro SUItegy proposal-scoped signal message", () => {
+    const message = createProposalSignalVoteMessage({
+      proposalId: "micro-suitegy-accumulation-signal",
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      nonce: "proposal-nonce-1",
+      issuedAt: "2026-06-17T12:00:00.000Z",
+      expiresAt: "2026-06-17T12:05:00.000Z",
+    });
+
+    expect(JSON.parse(message)).toEqual({
+      app: "Outage Chronicles",
+      action: "proposal_signal_vote",
+      version: 1,
+      proposalId: "micro-suitegy-accumulation-signal",
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      nonce: "proposal-nonce-1",
+      issuedAt: "2026-06-17T12:00:00.000Z",
+      expiresAt: "2026-06-17T12:05:00.000Z",
+    });
+    expect(parseProposalSignalVoteMessage(message, new Date("2026-06-17T12:01:00.000Z"))).toMatchObject({
+      proposalId: "micro-suitegy-accumulation-signal",
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      nonce: "proposal-nonce-1",
+    });
+  });
+
+  it("rejects proposal signal messages outside the replay window", () => {
+    const message = createProposalSignalVoteMessage({
+      proposalId: "micro-suitegy-accumulation-signal",
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      nonce: "proposal-nonce-1",
+      issuedAt: "2026-06-17T12:00:00.000Z",
+      expiresAt: "2026-06-17T12:05:00.000Z",
+    });
+
+    expect(() =>
+      parseProposalSignalVoteMessage(message, new Date("2026-06-17T12:06:30.000Z")),
+    ).toThrow("Vote signature is too old.");
+  });
+
+  it("rejects proposal signal messages with unknown proposal or option ids", () => {
+    const baseMessage = {
+      app: "Outage Chronicles",
+      action: "proposal_signal_vote",
+      version: 1,
+      proposalId: "micro-suitegy-accumulation-signal",
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      nonce: "proposal-nonce-1",
+      issuedAt: "2026-06-17T12:00:00.000Z",
+      expiresAt: "2026-06-17T12:05:00.000Z",
+    };
+
+    expect(() =>
+      parseProposalSignalVoteMessage(
+        JSON.stringify({ ...baseMessage, proposalId: "chapter-2-next-signal" }),
+        new Date("2026-06-17T12:01:00.000Z"),
+      ),
+    ).toThrow("Proposal signal message fields are invalid.");
+    expect(() =>
+      parseProposalSignalVoteMessage(
+        JSON.stringify({ ...baseMessage, optionId: "beg_for_liquidity" }),
+        new Date("2026-06-17T12:01:00.000Z"),
+      ),
+    ).toThrow("Proposal signal message fields are invalid.");
   });
 });

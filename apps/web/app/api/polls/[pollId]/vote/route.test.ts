@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAPTER_2_POLL_ID } from "@/lib/polls/config";
-import { createVoteMessage } from "@/lib/polls/signing";
+import { CHAPTER_2_POLL_ID, MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID } from "@/lib/polls/config";
+import { createProposalSignalVoteMessage, createVoteMessage } from "@/lib/polls/signing";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +9,15 @@ const mocks = vi.hoisted(() => ({
   }),
   getVotesDb: vi.fn(() => ({ db: true })),
   getPollAdminState: vi.fn().mockResolvedValue(null),
+  listEffectiveSignalVotes: vi.fn().mockResolvedValue([
+    {
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      weight: 100,
+      hasSft: true,
+    },
+  ]),
+  recordSignalVote: vi.fn(),
   recordVote: vi.fn(),
   createServerSuiClient: vi.fn(() => ({ client: true })),
   walletHasOutageSft: vi.fn().mockResolvedValue(true),
@@ -35,9 +44,44 @@ vi.mock("@/lib/server/d1", () => ({
 }));
 
 vi.mock("@/lib/server/vote-store", () => ({
+  aggregateSignalVotes: (votes: Array<{ hasSft: boolean; optionId: string; weight: number }>) => {
+    const results = {
+      byOption: {} as Record<string, { holderVoteCount: number; publicVoteCount: number; rawVoteCount: number; weightedVoteCount: number }>,
+      totalHolderVotes: 0,
+      totalPublicVotes: 0,
+      totalRawVotes: 0,
+      totalWeightedVotes: 0,
+    };
+
+    for (const vote of votes) {
+      const option = results.byOption[vote.optionId] ?? {
+        holderVoteCount: 0,
+        publicVoteCount: 0,
+        rawVoteCount: 0,
+        weightedVoteCount: 0,
+      };
+
+      option.rawVoteCount += 1;
+      option.weightedVoteCount += vote.weight;
+      if (vote.hasSft) {
+        option.holderVoteCount += 1;
+        results.totalHolderVotes += 1;
+      } else {
+        option.publicVoteCount += 1;
+        results.totalPublicVotes += 1;
+      }
+      results.totalRawVotes += 1;
+      results.totalWeightedVotes += vote.weight;
+      results.byOption[vote.optionId] = option;
+    }
+
+    return results;
+  },
   getPollAdminState: mocks.getPollAdminState,
   isDuplicateVoteError: (error: unknown) =>
     error instanceof Error && error.name === "DuplicateVoteError",
+  listEffectiveSignalVotes: mocks.listEffectiveSignalVotes,
+  recordSignalVote: mocks.recordSignalVote,
   recordVote: mocks.recordVote,
 }));
 
@@ -83,6 +127,19 @@ function createFutureIssuedVoteMessage(walletAddress = "0xabc") {
   });
 }
 
+function createValidProposalSignalMessage(walletAddress = "0xabc") {
+  const now = new Date();
+
+  return createProposalSignalVoteMessage({
+    proposalId: MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID,
+    optionId: "continue_accumulation",
+    walletAddress,
+    nonce: "proposal-nonce-1",
+    issuedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + 60_000).toISOString(),
+  });
+}
+
 describe("POST /api/polls/[pollId]/vote", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-06-04T00:00:00.000Z") });
@@ -92,6 +149,14 @@ describe("POST /api/polls/[pollId]/vote", () => {
     });
     mocks.walletHasOutageSft.mockResolvedValue(true);
     mocks.getPollAdminState.mockResolvedValue(null);
+    mocks.listEffectiveSignalVotes.mockResolvedValue([
+      {
+        optionId: "continue_accumulation",
+        walletAddress: "0xabc",
+        weight: 100,
+        hasSft: true,
+      },
+    ]);
   });
 
   afterEach(() => {
@@ -332,5 +397,76 @@ describe("POST /api/polls/[pollId]/vote", () => {
       error: "Poll is closed.",
     });
     expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("records configured proposal signal votes with server-defined holder weight and aggregate results", async () => {
+    const message = createValidProposalSignalMessage();
+
+    const response = await POST(
+      createRequest({ message, signature: "signature" }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toMatchObject({
+      ok: true,
+      proposalId: MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID,
+      optionId: "continue_accumulation",
+      walletAddress: "0xabc",
+      weight: 100,
+      hasSft: true,
+      results: {
+        totalRawVotes: 1,
+        totalWeightedVotes: 100,
+      },
+    });
+    expect(mocks.recordSignalVote).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({
+        proposalId: MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID,
+        walletAddress: "0xabc",
+        optionId: "continue_accumulation",
+        weight: 100,
+        hasSft: true,
+        nonce: "proposal-nonce-1",
+        signature: "signature",
+        signedMessage: message,
+      }),
+    );
+    expect(mocks.recordVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the request option does not match the signed proposal option", async () => {
+    const response = await POST(
+      createRequest({
+        optionId: "pause_issuance",
+        message: createValidProposalSignalMessage(),
+        signature: "signature",
+      }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Request option does not match signed vote message.",
+    });
+    expect(mocks.recordSignalVote).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when a proposal signal nonce was already used", async () => {
+    mocks.recordSignalVote.mockRejectedValueOnce(
+      Object.assign(new Error("Vote nonce has already been used."), { name: "DuplicateVoteError" }),
+    );
+
+    const response = await POST(
+      createRequest({ message: createValidProposalSignalMessage(), signature: "signature" }),
+      createContext(MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: "Vote nonce has already been used.",
+    });
   });
 });

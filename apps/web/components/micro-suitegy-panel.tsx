@@ -1,7 +1,8 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, Loader2, WalletCards } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID } from "@/lib/polls/config";
 
 type SignalProposalStatus = "signal-only" | "queued" | "executed" | "rejected";
 
@@ -19,6 +20,7 @@ export type MicroSuitegyPanelProps = {
     title: string;
     status: SignalProposalStatus;
   }>;
+  signalProposalId?: string;
   error?: string;
   digest?: string;
   onMint: (suiAmount: string) => void;
@@ -63,6 +65,14 @@ function formatMsui(amount: number) {
   })} MSUI`;
 }
 
+function isSignalProposalStatus(value: unknown): value is SignalProposalStatus {
+  return value === "signal-only" || value === "queued" || value === "executed" || value === "rejected";
+}
+
+function proposalStatusFromResponse(value: unknown): SignalProposalStatus {
+  return isSignalProposalStatus(value) ? value : "signal-only";
+}
+
 export function MicroSuitegyPanel({
   accountAddress,
   configState,
@@ -72,13 +82,18 @@ export function MicroSuitegyPanel({
   mintRateText,
   isMintEnabled,
   isMintPending,
-  signalProposals = DEFAULT_SIGNAL_PROPOSALS,
+  signalProposals,
+  signalProposalId = MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID,
   error,
   digest,
   onMint,
 }: MicroSuitegyPanelProps) {
   const [suiAmount, setSuiAmount] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
+  const [fetchedSignalProposals, setFetchedSignalProposals] = useState<
+    NonNullable<MicroSuitegyPanelProps["signalProposals"]> | null
+  >(null);
+  const [signalStatusWarning, setSignalStatusWarning] = useState<string | null>(null);
   const walletConnected = Boolean(accountAddress);
   const configReady = configState === "ready";
   const trimmedAmount = suiAmount.trim();
@@ -112,6 +127,65 @@ export function MicroSuitegyPanel({
   ]
     .filter(Boolean)
     .join(" ");
+  const visibleSignalProposals = signalProposals ?? fetchedSignalProposals ?? DEFAULT_SIGNAL_PROPOSALS;
+
+  useEffect(() => {
+    if (!signalProposalId || signalProposals) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSignalProposal() {
+      try {
+        const response = await fetch(`/api/polls/${signalProposalId}`);
+
+        if (!response.ok) {
+          throw new Error("Signal backend unavailable.");
+        }
+
+        const body = (await response.json()) as {
+          proposal?: {
+            status?: unknown;
+            options?: Array<{ id?: unknown; title?: unknown }>;
+          };
+        };
+        const options = Array.isArray(body.proposal?.options) ? body.proposal.options : [];
+
+        if (cancelled) {
+          return;
+        }
+
+        if (options.length > 0) {
+          const status = proposalStatusFromResponse(body.proposal?.status);
+
+          setFetchedSignalProposals(
+            options
+              .filter((option): option is { id: string; title: string } => typeof option.id === "string" && typeof option.title === "string")
+              .map((option) => ({
+                id: option.id,
+                title: option.title,
+                status,
+              })),
+          );
+        } else {
+          setFetchedSignalProposals(null);
+        }
+        setSignalStatusWarning(null);
+      } catch {
+        if (!cancelled) {
+          setFetchedSignalProposals(null);
+          setSignalStatusWarning("Signal backend unavailable; showing research defaults.");
+        }
+      }
+    }
+
+    void loadSignalProposal();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [signalProposalId, signalProposals]);
 
   return (
     <section
@@ -240,8 +314,17 @@ export function MicroSuitegyPanel({
             </h3>
             <span className="text-xs text-[#cbd3df]">Holder signals only</span>
           </div>
+          {signalStatusWarning ? (
+            <p
+              aria-label="Signal status"
+              className="mt-3 rounded-md border border-[#ffcf70]/25 bg-[#ffcf70]/10 px-3 py-2 text-xs leading-5 text-[#ffe1a3]"
+              role="status"
+            >
+              {signalStatusWarning}
+            </p>
+          ) : null}
           <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            {signalProposals.map((proposal) => (
+            {visibleSignalProposals.map((proposal) => (
               <li
                 className="flex min-h-[5.25rem] min-w-0 flex-col justify-between rounded-md border border-white/10 bg-[#070b13]/75 p-3"
                 key={proposal.id}
