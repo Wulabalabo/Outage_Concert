@@ -17,6 +17,16 @@ import { CHAPTER_2_POLL_ID, type ChapterVotePoll, type PollOptionId } from "@/li
 import type { PollResults } from "@/lib/polls/results";
 import { createPollAdminMessage, createVoteMessage, type PollAdminAction } from "@/lib/polls/signing";
 import { dappConfig } from "@/lib/sui/config";
+import { microSuitegyConfig } from "@/lib/sui/micro-suitegy-config";
+import {
+  findOwnedMsuiCoinBalance,
+  formatMsuiBaseUnits,
+  parseReserveStateObject,
+  parseTreasuryVaultObject,
+  type ReserveStateView,
+  type TreasuryVaultView,
+} from "@/lib/sui/micro-suitegy-objects";
+import { buildMsuiMintTransaction } from "@/lib/sui/micro-suitegy-transactions";
 import {
   findOwnedBurnPermitForSft,
   findOwnedOutageSft,
@@ -56,6 +66,32 @@ function getDigest(result: unknown) {
 function isFailedExecution(result: unknown) {
   const executed = result as ExecutedTransaction;
   return executed.$kind === "FailedTransaction" || executed.FailedTransaction?.status?.success === false;
+}
+
+function formatSuiMist(value: bigint) {
+  const whole = value / 1_000_000_000n;
+  const fraction = value % 1_000_000_000n;
+
+  return `${whole}.${fraction.toString().padStart(9, "0")}`;
+}
+
+function parseSuiAmountToMist(value: string) {
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d+)(?:\.(\d{1,9}))?$/);
+
+  if (!match) {
+    throw new Error("Enter a positive SUI amount with up to 9 decimal places.");
+  }
+
+  const whole = BigInt(match[1]);
+  const fraction = BigInt((match[2] ?? "").padEnd(9, "0"));
+  const mist = whole * 1_000_000_000n + fraction;
+
+  if (mist <= 0n) {
+    throw new Error("Enter a positive SUI amount with up to 9 decimal places.");
+  }
+
+  return mist.toString();
 }
 
 export function LoopPreview({ isActive = false }: { isActive?: boolean }) {
@@ -132,6 +168,12 @@ function DappSurface() {
   const [isAdminPending, setIsAdminPending] = useState(false);
   const [digest, setDigest] = useState<string>();
   const [error, setError] = useState<string>();
+  const [msuiReserve, setMsuiReserve] = useState<ReserveStateView | null>(null);
+  const [msuiTreasury, setMsuiTreasury] = useState<TreasuryVaultView | null>(null);
+  const [msuiWalletBalance, setMsuiWalletBalance] = useState<bigint | null>(null);
+  const [isMsuiMinting, setIsMsuiMinting] = useState(false);
+  const [msuiDigest, setMsuiDigest] = useState<string>();
+  const [msuiError, setMsuiError] = useState<string>();
   const [activeChapter, setActiveChapter] = useState<ChapterId | "map">("concert");
   const [pollResults, setPollResults] = useState<PollResults | null>(null);
   const [votePoll, setVotePoll] = useState<ChapterVotePoll | null>(null);
@@ -147,6 +189,7 @@ function DappSurface() {
   );
 
   const deployment = useMemo(() => (dappConfig.isConfigured ? dappConfig : null), []);
+  const msuiDeployment = useMemo(() => (microSuitegyConfig.isConfigured ? microSuitegyConfig : null), []);
   const accountAddress = account?.address;
 
   useEffect(() => {
@@ -255,6 +298,74 @@ function DappSurface() {
     void refresh();
   }, [refresh]);
 
+  const refreshMsui = useCallback(async () => {
+    if (!msuiDeployment) {
+      setMsuiReserve(null);
+      setMsuiTreasury(null);
+      setMsuiWalletBalance(null);
+      setMsuiError(undefined);
+      return;
+    }
+
+    setMsuiError(undefined);
+
+    try {
+      const [reserveResponse, treasuryResponse] = await Promise.all([
+        client.getObject({
+          objectId: msuiDeployment.reserveStateId,
+          include: { json: true },
+        }),
+        client.getObject({
+          objectId: msuiDeployment.treasuryVaultId,
+          include: { json: true },
+        }),
+      ]);
+      const parsedReserve = parseReserveStateObject(reserveResponse, msuiDeployment.packageId);
+      const parsedTreasury = parseTreasuryVaultObject(treasuryResponse, msuiDeployment.packageId);
+
+      if (!parsedReserve) {
+        throw new Error("ReserveState object was not returned as a readable Move object.");
+      }
+
+      if (!parsedTreasury) {
+        throw new Error("TreasuryVault object was not returned as a readable Move object.");
+      }
+
+      setMsuiReserve(parsedReserve);
+      setMsuiTreasury(parsedTreasury);
+
+      if (!accountAddress) {
+        setMsuiWalletBalance(null);
+        return;
+      }
+
+      const ownedMsuiObjects = await client.listOwnedObjects({
+        owner: accountAddress,
+        type: `0x2::coin::Coin<${msuiDeployment.msuiCoinType}>`,
+        include: { json: true },
+        limit: 50,
+      });
+      const walletBalance = findOwnedMsuiCoinBalance(ownedMsuiObjects.objects, msuiDeployment.msuiCoinType);
+
+      if (walletBalance === null) {
+        throw new Error("Owned MSUI coin balance was not returned as readable coin objects.");
+      }
+
+      setMsuiWalletBalance(walletBalance);
+    } catch (refreshError) {
+      setMsuiReserve(null);
+      setMsuiTreasury(null);
+      setMsuiWalletBalance(null);
+      setMsuiError(getErrorMessage(refreshError));
+    }
+  }, [accountAddress, client, msuiDeployment]);
+
+  useEffect(() => {
+    if (activeChapter === "strategy") {
+      void refreshMsui();
+    }
+  }, [activeChapter, refreshMsui]);
+
   const execute = useCallback(
     async (transaction: ReturnType<typeof buildMintTransaction>) => {
       const result = await dAppKit.signAndExecuteTransaction({ transaction });
@@ -296,6 +407,44 @@ function DappSurface() {
       setIsMinting(false);
     }
   }, [deployment, execute]);
+
+  const handleMsuiMint = useCallback(
+    async (suiAmount: string) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      setIsMsuiMinting(true);
+      setMsuiError(undefined);
+      setMsuiDigest(undefined);
+
+      try {
+        const transaction = buildMsuiMintTransaction({
+          packageId: msuiDeployment.packageId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          treasuryVaultId: msuiDeployment.treasuryVaultId,
+          amountMist: parseSuiAmountToMist(suiAmount),
+        });
+        const result = await dAppKit.signAndExecuteTransaction({ transaction });
+        const txDigest = getDigest(result);
+
+        if (txDigest) {
+          setMsuiDigest(txDigest);
+        }
+
+        if (isFailedExecution(result)) {
+          throw new Error(`Transaction failed${txDigest ? `: ${txDigest}` : "."}`);
+        }
+
+        await refreshMsui();
+      } catch (mintError) {
+        setMsuiError(getErrorMessage(mintError));
+      } finally {
+        setIsMsuiMinting(false);
+      }
+    },
+    [dAppKit, msuiDeployment, refreshMsui],
+  );
 
   const handleBurnWithPermit = useCallback(async () => {
     if (!deployment || !ownedSft || !ownedBurnPermit) {
@@ -557,16 +706,18 @@ function DappSurface() {
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-5 sm:px-7">
           <MicroSuitegyPanel
             accountAddress={accountAddress}
-            configState="missing"
-            digest={undefined}
-            error={undefined}
-            isMintEnabled={false}
-            isMintPending={false}
-            mintRateText="1,000 MSUI / SUI"
-            onMint={() => undefined}
-            totalMintedText="-- MSUI"
-            treasurySuiText="-- SUI"
-            walletMsuiText="-- MSUI"
+            configState={msuiDeployment && msuiReserve && msuiTreasury ? "ready" : "missing"}
+            digest={msuiDigest}
+            error={msuiError}
+            isMintEnabled={Boolean(msuiReserve?.mintEnabled && !msuiError)}
+            isMintPending={isMsuiMinting}
+            mintRateText={
+              msuiReserve ? `${msuiReserve.mintRateMsuiPerSui.toLocaleString("en-US")} MSUI / SUI` : "1,000 MSUI / SUI"
+            }
+            onMint={handleMsuiMint}
+            totalMintedText={msuiReserve ? `${formatMsuiBaseUnits(msuiReserve.totalMintedBaseUnits)} MSUI` : "-- MSUI"}
+            treasurySuiText={msuiTreasury ? `${formatSuiMist(msuiTreasury.balanceMist)} SUI` : "-- SUI"}
+            walletMsuiText={msuiWalletBalance !== null ? `${formatMsuiBaseUnits(msuiWalletBalance)} MSUI` : "-- MSUI"}
           />
         </div>
       </main>

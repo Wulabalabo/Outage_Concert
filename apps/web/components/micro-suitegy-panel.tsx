@@ -84,8 +84,10 @@ export function MicroSuitegyPanel({
   const trimmedAmount = suiAmount.trim();
   const amountIsEmpty = trimmedAmount === "";
   const amountIsNumeric = /^-?(?:\d+|\d*\.\d+)$/.test(trimmedAmount);
+  const amountHasValidPrecision = /^-?(?:\d+|\d+(?:\.\d{1,9})?|\.\d{1,9})$/.test(trimmedAmount);
   const parsedAmount = amountIsNumeric ? Number(trimmedAmount) : Number.NaN;
-  const amountIsValid = !amountIsEmpty && amountIsNumeric && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const amountIsValid =
+    !amountIsEmpty && amountIsNumeric && amountHasValidPrecision && Number.isFinite(parsedAmount) && parsedAmount > 0;
   const rate = useMemo(() => parseMintRate(mintRateText), [mintRateText]);
   const rateIsValid = rate !== null;
   const estimate = amountIsValid && rateIsValid ? formatMsui(parsedAmount * rate) : "-- MSUI";
@@ -98,7 +100,9 @@ export function MicroSuitegyPanel({
       ? "Enter a SUI amount."
       : amountTouched && !amountIsNumeric
         ? "Enter a numeric SUI amount."
-        : amountTouched && parsedAmount <= 0
+        : amountTouched && !amountHasValidPrecision
+          ? "Enter up to 9 decimal places."
+          : amountTouched && parsedAmount <= 0
           ? "Enter a SUI amount greater than 0."
           : undefined;
   const rateValidationMessage = rateIsValid ? undefined : "Mint rate is unavailable for this estimate.";

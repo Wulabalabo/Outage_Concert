@@ -177,6 +177,18 @@ describe("MicroSuitegyPanel", () => {
         expectedMessage: "Enter a numeric SUI amount.",
       },
       {
+        name: "scientific notation amount",
+        overrides: { accountAddress: "0xabc" },
+        amount: "1e3",
+        expectedMessage: "Enter a numeric SUI amount.",
+      },
+      {
+        name: "too many decimal places",
+        overrides: { accountAddress: "0xabc" },
+        amount: "1.0000000001",
+        expectedMessage: "Enter up to 9 decimal places.",
+      },
+      {
         name: "invalid rate",
         overrides: { accountAddress: "0xabc", mintRateText: "rate unavailable: last 1,000 MSUI / SUI" },
         amount: "1",
