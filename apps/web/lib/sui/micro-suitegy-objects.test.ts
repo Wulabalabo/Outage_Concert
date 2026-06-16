@@ -91,6 +91,51 @@ describe("parseReserveStateObject", () => {
       ),
     ).toBeNull();
   });
+
+  it.each(["-1", "1.5", "0x10", "1e3", "9007199254740992"])(
+    "rejects malformed small integer value %s",
+    (value) => {
+      expect(
+        parseReserveStateObject(
+          {
+            ...reserveStateObject,
+            data: {
+              ...reserveStateObject.data,
+              content: {
+                ...reserveStateObject.data.content,
+                fields: {
+                  ...reserveStateObject.data.content.fields,
+                  mint_rate_msui_per_sui: value,
+                },
+              },
+            },
+          },
+          packageId,
+        ),
+      ).toBeNull();
+    },
+  );
+
+  it("rejects u8 status values outside bounds", () => {
+    expect(
+      parseReserveStateObject(
+        {
+          ...reserveStateObject,
+          data: {
+            ...reserveStateObject.data,
+            content: {
+              ...reserveStateObject.data.content,
+              fields: {
+                ...reserveStateObject.data.content.fields,
+                redeem_status: "256",
+              },
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("parseTreasuryVaultObject", () => {
@@ -142,6 +187,27 @@ describe("parseTreasuryVaultObject", () => {
       ),
     ).toBeNull();
   });
+
+  it("rejects negative bigint values", () => {
+    expect(
+      parseTreasuryVaultObject(
+        {
+          object: {
+            objectId: "0xvault",
+            json: {
+              type: `${packageId}::msui::TreasuryVault`,
+              balance: -1n,
+              total_sui_received_mist: "2",
+              total_sui_withdrawn_mist: "3",
+              reserved_sui_mist: "4",
+              deployed_sui_mist: "5",
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("findOwnedMsuiCoinBalance", () => {
@@ -183,6 +249,32 @@ describe("findOwnedMsuiCoinBalance", () => {
   it("returns zero when no MSUI coin objects are found", () => {
     expect(findOwnedMsuiCoinBalance([{ object: { json: { balance: "1" } } }], coinType)).toBe(0n);
   });
+
+  it("returns null when a matching MSUI coin has malformed balance", () => {
+    expect(
+      findOwnedMsuiCoinBalance(
+        [
+          {
+            object: {
+              json: {
+                type: `0x2::coin::Coin<0xwrong::msui::MSUI>`,
+                balance: "not-a-number",
+              },
+            },
+          },
+          {
+            object: {
+              json: {
+                type: `0x2::coin::Coin<${coinType}>`,
+                balance: "not-a-number",
+              },
+            },
+          },
+        ],
+        coinType,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("formatMsuiBaseUnits", () => {
@@ -190,5 +282,9 @@ describe("formatMsuiBaseUnits", () => {
     expect(formatMsuiBaseUnits(1_000_000_000n)).toBe("1");
     expect(formatMsuiBaseUnits(1_500_000_000n)).toBe("1.5");
     expect(formatMsuiBaseUnits(0n)).toBe("0");
+  });
+
+  it("rejects negative base units", () => {
+    expect(() => formatMsuiBaseUnits(-1n)).toThrow(RangeError);
   });
 });

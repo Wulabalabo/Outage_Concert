@@ -24,7 +24,7 @@ export type MicroSuitegyConfig =
     }
   | {
       isConfigured: false;
-      network: SuiNetwork;
+      network: SuiNetwork | null;
       missing: Array<(typeof REQUIRED_KEYS)[number]>;
     };
 
@@ -56,7 +56,7 @@ export function parseMicroSuitegyConfig(env: MicroSuitegyEnv = process.env): Mic
   if (missing.length > 0) {
     return {
       isConfigured: false,
-      network: network ?? "testnet",
+      network,
       missing,
     };
   }

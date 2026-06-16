@@ -33,6 +33,7 @@ describe("parseMicroSuitegyConfig", () => {
     });
 
     expect(config.isConfigured).toBe(false);
+    expect(config.network).toBeNull();
     expect(config.missing).toEqual([
       "NEXT_PUBLIC_SUI_NETWORK",
       "NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID",
@@ -51,8 +52,10 @@ describe("parseMicroSuitegyConfig", () => {
     const invalidNetwork = parseMicroSuitegyConfig({ ...validEnv, NEXT_PUBLIC_SUI_NETWORK: "localnet" });
 
     expect(missingNetwork.isConfigured).toBe(false);
+    expect(missingNetwork.network).toBeNull();
     expect(missingNetwork.missing).toEqual(["NEXT_PUBLIC_SUI_NETWORK"]);
     expect(invalidNetwork.isConfigured).toBe(false);
+    expect(invalidNetwork.network).toBeNull();
     expect(invalidNetwork.missing).toEqual(["NEXT_PUBLIC_SUI_NETWORK"]);
   });
 
@@ -65,6 +68,7 @@ describe("parseMicroSuitegyConfig", () => {
     });
 
     expect(config.isConfigured).toBe(false);
+    expect(config.network).toBeNull();
     expect(config.missing).toEqual([
       "NEXT_PUBLIC_SUI_NETWORK",
       "NEXT_PUBLIC_MICRO_SUITEGY_RESERVE_STATE_ID",

@@ -63,21 +63,26 @@ function asBoolean(value: unknown): boolean | null {
 }
 
 function asSmallNumber(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
     return value;
   }
 
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isSafeInteger(parsed) ? parsed : null;
   }
 
   return null;
 }
 
+function asU8(value: unknown): number | null {
+  const parsed = asSmallNumber(value);
+  return parsed !== null && parsed <= 255 ? parsed : null;
+}
+
 function asBigInt(value: unknown): bigint | null {
   if (typeof value === "bigint") {
-    return value;
+    return value >= 0n ? value : null;
   }
 
   if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
@@ -138,9 +143,9 @@ export function parseReserveStateObject(response: SuiObjectResponseLike, package
   const maxSupplyBaseUnits = asBigInt(object.fields.max_supply_base_units);
   const totalMintedBaseUnits = asBigInt(object.fields.total_minted_base_units);
   const totalBurnedForSignalBaseUnits = asBigInt(object.fields.total_burned_for_signal_base_units);
-  const redeemStatus = asSmallNumber(object.fields.redeem_status);
-  const riskSleeveStatus = asSmallNumber(object.fields.risk_sleeve_status);
-  const governanceMode = asSmallNumber(object.fields.governance_mode);
+  const redeemStatus = asU8(object.fields.redeem_status);
+  const riskSleeveStatus = asU8(object.fields.risk_sleeve_status);
+  const governanceMode = asU8(object.fields.governance_mode);
 
   if (
     mintEnabled === null ||
@@ -203,21 +208,35 @@ export function parseTreasuryVaultObject(response: SuiObjectResponseLike, packag
   };
 }
 
-export function findOwnedMsuiCoinBalance(objects: SuiObjectResponseLike[], coinType: string): bigint {
+export function findOwnedMsuiCoinBalance(objects: SuiObjectResponseLike[], coinType: string): bigint | null {
   const expectedType = `0x2::coin::Coin<${coinType}>`;
 
   return objects.reduce((total, response) => {
+    if (total === null) {
+      return null;
+    }
+
     const object = getMoveObject(response);
 
     if (object.type !== expectedType || !object.fields) {
       return total;
     }
 
-    return total + (asBigInt(object.fields.balance) ?? 0n);
-  }, 0n);
+    const balance = asBigInt(object.fields.balance);
+
+    if (balance === null) {
+      return null;
+    }
+
+    return total + balance;
+  }, 0n as bigint | null);
 }
 
 export function formatMsuiBaseUnits(value: bigint): string {
+  if (value < 0n) {
+    throw new RangeError("MSUI base units cannot be negative");
+  }
+
   const whole = value / MSUI_BASE_UNIT;
   const fraction = value % MSUI_BASE_UNIT;
 
