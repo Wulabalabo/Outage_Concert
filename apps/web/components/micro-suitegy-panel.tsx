@@ -46,12 +46,13 @@ const RISK_LINES = [
 ];
 
 function parseMintRate(mintRateText: string) {
-  const match = mintRateText.match(/[\d,]+(?:\.\d+)?/);
+  const numberPattern = "(?:\\d+|\\d{1,3}(?:,\\d{3})+)";
+  const match = mintRateText.trim().match(new RegExp(`^(${numberPattern})(?:\\s+MSUI\\s*/\\s*SUI)?$`, "i"));
   if (!match) {
     return null;
   }
 
-  const parsed = Number(match[0].replaceAll(",", ""));
+  const parsed = Number(match[1].replaceAll(",", ""));
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -77,20 +78,40 @@ export function MicroSuitegyPanel({
   onMint,
 }: MicroSuitegyPanelProps) {
   const [suiAmount, setSuiAmount] = useState("");
+  const [amountTouched, setAmountTouched] = useState(false);
   const walletConnected = Boolean(accountAddress);
   const configReady = configState === "ready";
-  const parsedAmount = Number(suiAmount);
-  const amountIsValid = suiAmount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const trimmedAmount = suiAmount.trim();
+  const amountIsEmpty = trimmedAmount === "";
+  const amountIsNumeric = /^-?(?:\d+|\d*\.\d+)$/.test(trimmedAmount);
+  const parsedAmount = amountIsNumeric ? Number(trimmedAmount) : Number.NaN;
+  const amountIsValid = !amountIsEmpty && amountIsNumeric && Number.isFinite(parsedAmount) && parsedAmount > 0;
   const rate = useMemo(() => parseMintRate(mintRateText), [mintRateText]);
-  const estimate = amountIsValid && rate ? formatMsui(parsedAmount * rate) : "-- MSUI";
+  const rateIsValid = rate !== null;
+  const estimate = amountIsValid && rateIsValid ? formatMsui(parsedAmount * rate) : "-- MSUI";
   const canEditAmount = configReady && walletConnected && isMintEnabled && !isMintPending;
-  const mintDisabled = !canEditAmount || !amountIsValid;
+  const mintDisabled = !canEditAmount || !amountIsValid || !rateIsValid;
   const statusText = !configReady ? "Setup required" : isMintEnabled ? "Mint open" : "Mint paused";
   const statusTone = !configReady ? "text-[#ffcf70]" : isMintEnabled ? "text-[#8eeeb4]" : "text-[#ffb4ab]";
+  const amountValidationMessage =
+    canEditAmount && amountIsEmpty
+      ? "Enter a SUI amount."
+      : amountTouched && !amountIsNumeric
+        ? "Enter a numeric SUI amount."
+        : amountTouched && parsedAmount <= 0
+          ? "Enter a SUI amount greater than 0."
+          : undefined;
+  const rateValidationMessage = rateIsValid ? undefined : "Mint rate is unavailable for this estimate.";
+  const amountInputDescriptionIds = [
+    amountValidationMessage ? "micro-suitegy-amount-error" : null,
+    rateValidationMessage ? "micro-suitegy-rate-error" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <section
-      aria-label="Micro SUItegy read-only panel"
+      aria-label="Micro SUItegy control panel"
       className="w-full rounded-lg border border-white/10 bg-[linear-gradient(135deg,rgba(5,9,18,0.82),rgba(13,29,34,0.72)_48%,rgba(22,18,28,0.78))] p-4 text-[#e1e2eb] shadow-[0_18px_44px_rgba(0,0,0,0.42)] backdrop-blur-xl"
     >
       <div className="flex flex-col gap-4">
@@ -106,7 +127,11 @@ export function MicroSuitegyPanel({
             className="inline-flex min-h-9 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]"
             role="status"
           >
-            {configReady ? <CheckCircle2 className="h-4 w-4 text-[#8eeeb4]" /> : <AlertTriangle className="h-4 w-4 text-[#ffcf70]" />}
+            {configReady ? (
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-[#8eeeb4]" />
+            ) : (
+              <AlertTriangle aria-hidden="true" className="h-4 w-4 text-[#ffcf70]" />
+            )}
             <span className={statusTone}>{statusText}</span>
           </div>
         </header>
@@ -139,23 +164,37 @@ export function MicroSuitegyPanel({
                 SUI amount
               </label>
               <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
-                <WalletCards className="h-3.5 w-3.5" />
+                <WalletCards aria-hidden="true" className="h-3.5 w-3.5" />
                 {walletConnected ? "Wallet connected" : "Wallet disconnected"}
               </span>
             </div>
             <input
-              aria-invalid={suiAmount.trim() !== "" && !amountIsValid}
-              className="mt-2 min-h-11 w-full rounded-md border border-white/10 bg-[#060a12]/80 px-3 font-mono text-base text-white outline-none transition focus:border-[#14d1ff] focus:ring-2 focus:ring-[#14d1ff]/35 disabled:cursor-not-allowed disabled:opacity-55"
+              aria-describedby={amountInputDescriptionIds || undefined}
+              aria-invalid={Boolean(amountValidationMessage)}
+              autoComplete="off"
+              className="mt-2 min-h-11 w-full rounded-md border border-white/10 bg-[#060a12]/80 px-3 font-mono text-base text-white outline-none transition focus-visible:border-[#14d1ff] focus-visible:ring-2 focus-visible:ring-[#14d1ff]/35 disabled:cursor-not-allowed disabled:opacity-55"
               disabled={!canEditAmount}
               id="micro-suitegy-sui-amount"
               inputMode="decimal"
-              min="0"
               name="micro-suitegy-sui-amount"
-              onChange={(event) => setSuiAmount(event.target.value)}
-              placeholder="0.00"
-              type="number"
+              onChange={(event) => {
+                setAmountTouched(true);
+                setSuiAmount(event.target.value);
+              }}
+              placeholder="1.00"
+              type="text"
               value={suiAmount}
             />
+            {amountValidationMessage ? (
+              <p className="mt-2 text-xs leading-5 text-[#ffb4ab]" id="micro-suitegy-amount-error">
+                {amountValidationMessage}
+              </p>
+            ) : null}
+            {rateValidationMessage ? (
+              <p className="mt-2 text-xs leading-5 text-[#ffcf70]" id="micro-suitegy-rate-error">
+                {rateValidationMessage}
+              </p>
+            ) : null}
             <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-[#8eeeb4]/20 bg-[#8eeeb4]/8 px-3 py-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Estimate</span>
               <span className="text-right font-mono text-sm font-semibold text-[#8eeeb4]">{estimate}</span>
@@ -165,7 +204,7 @@ export function MicroSuitegyPanel({
               disabled={mintDisabled}
               type="submit"
             >
-              {isMintPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {isMintPending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
               Mint MSUI
             </button>
             {digest ? <p className="mt-3 break-all font-mono text-xs text-[#adc7ff]">Digest: {digest}</p> : null}
@@ -200,10 +239,10 @@ export function MicroSuitegyPanel({
           <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {signalProposals.map((proposal) => (
               <li
-                className="flex min-h-[5.25rem] flex-col justify-between rounded-md border border-white/10 bg-[#070b13]/75 p-3"
+                className="flex min-h-[5.25rem] min-w-0 flex-col justify-between rounded-md border border-white/10 bg-[#070b13]/75 p-3"
                 key={proposal.id}
               >
-                <span className="text-sm font-semibold leading-5 text-white">{proposal.title}</span>
+                <span className="min-w-0 break-words text-sm font-semibold leading-5 text-white">{proposal.title}</span>
                 <span className={proposal.status === "signal-only" ? "mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ffcf70]" : "mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#adc7ff]"}>
                   {proposal.status}
                 </span>
