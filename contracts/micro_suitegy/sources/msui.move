@@ -91,6 +91,7 @@ public struct VoterMintEvent has copy, drop {
     voter: address,
     sui_received_mist: u64,
     msui_minted_base_units: u64,
+    rate_msui_per_sui: u64,
     pass_used_mist: u64,
     pass_cap_mist: u64,
 }
@@ -143,6 +144,11 @@ public fun voter_mint_event_sui_received_mist(event: &VoterMintEvent): u64 {
 #[test_only]
 public fun voter_mint_event_msui_minted_base_units(event: &VoterMintEvent): u64 {
     event.msui_minted_base_units
+}
+
+#[test_only]
+public fun voter_mint_event_rate_msui_per_sui(event: &VoterMintEvent): u64 {
+    event.rate_msui_per_sui
 }
 
 #[test_only]
@@ -353,6 +359,7 @@ public fun mint_with_voter_pass(
         voter: ctx.sender(),
         sui_received_mist: payment_mist,
         msui_minted_base_units: minted_base_units,
+        rate_msui_per_sui,
         pass_used_mist: pass.used_mist,
         pass_cap_mist: pass.cap_mist,
     });
