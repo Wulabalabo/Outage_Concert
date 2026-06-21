@@ -65,6 +65,33 @@ public struct MintEvent has copy, drop {
     msui_minted_base_units: u64,
 }
 
+public struct FounderSeedMintEvent has copy, drop {
+    admin: address,
+    recipient: address,
+    sui_received_mist: u64,
+    msui_minted_base_units: u64,
+}
+
+#[test_only]
+public fun founder_seed_mint_event_admin(event: &FounderSeedMintEvent): address {
+    event.admin
+}
+
+#[test_only]
+public fun founder_seed_mint_event_recipient(event: &FounderSeedMintEvent): address {
+    event.recipient
+}
+
+#[test_only]
+public fun founder_seed_mint_event_sui_received_mist(event: &FounderSeedMintEvent): u64 {
+    event.sui_received_mist
+}
+
+#[test_only]
+public fun founder_seed_mint_event_msui_minted_base_units(event: &FounderSeedMintEvent): u64 {
+    event.msui_minted_base_units
+}
+
 fun init(witness: MSUI, ctx: &mut TxContext) {
     create_initial_state(witness, ctx)
 }
@@ -159,7 +186,7 @@ public fun mint(
     );
 
     let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
-    let minted = deposit_and_mint(
+    let (minted, minted_base_units) = deposit_and_mint(
         state,
         treasury,
         payment,
@@ -168,7 +195,6 @@ public fun mint(
     );
     state.active_window_minted_mist = (next_window_minted as u64);
 
-    let minted_base_units = coin::value(&minted);
     event::emit(MintEvent {
         minter: ctx.sender(),
         sui_received_mist: payment_mist,
@@ -185,8 +211,16 @@ public fun admin_seed_mint(
     recipient: address,
     ctx: &mut TxContext,
 ) {
+    let payment_mist = coin::value(&payment);
     let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
-    let minted = deposit_and_mint(state, treasury, payment, rate_msui_per_sui, ctx);
+    let (minted, minted_base_units) =
+        deposit_and_mint(state, treasury, payment, rate_msui_per_sui, ctx);
+    event::emit(FounderSeedMintEvent {
+        admin: ctx.sender(),
+        recipient,
+        sui_received_mist: payment_mist,
+        msui_minted_base_units: minted_base_units,
+    });
     transfer::public_transfer(minted, recipient)
 }
 
@@ -196,7 +230,7 @@ fun deposit_and_mint(
     payment: Coin<SUI>,
     rate_msui_per_sui: u64,
     ctx: &mut TxContext,
-): Coin<MSUI> {
+): (Coin<MSUI>, u64) {
     let payment_mist = coin::value(&payment);
     assert!(payment_mist >= state.min_mint_mist, E_MINT_TOO_SMALL);
     assert!(rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
@@ -216,7 +250,7 @@ fun deposit_and_mint(
     treasury.total_sui_received_mist = (next_total_received as u64);
     state.total_minted_base_units = (next_total_minted as u64);
 
-    coin::mint(&mut state.treasury_cap, minted_base_units, ctx)
+    (coin::mint(&mut state.treasury_cap, minted_base_units, ctx), minted_base_units)
 }
 
 fun calculate_mint_base_units(payment_mist: u64, mint_rate_msui_per_sui: u64): u64 {

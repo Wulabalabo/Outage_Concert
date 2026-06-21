@@ -3,6 +3,7 @@ module micro_suitegy::msui_tests;
 
 use micro_suitegy::msui::{Self, AdminCap, MSUI, ReserveState, TreasuryVault};
 use sui::coin::{Self, Coin};
+use sui::event;
 use sui::sui::SUI;
 use sui::test_scenario as ts;
 
@@ -175,6 +176,16 @@ fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
     assert!(msui::treasury_total_sui_received_mist(&treasury) == ONE_SUI_MIST, 2);
     assert!(msui::total_minted_base_units(&reserve) == ONE_SUI_MSUI_BASE_UNITS, 3);
     assert!(msui::active_window_minted_mist(&reserve) == 0, 4);
+    assert!(event::num_events() == 1, 5);
+    let seed_event = event::events_by_type<msui::FounderSeedMintEvent>()[0];
+    assert!(msui::founder_seed_mint_event_admin(&seed_event) == ADMIN, 6);
+    assert!(msui::founder_seed_mint_event_recipient(&seed_event) == USER, 7);
+    assert!(msui::founder_seed_mint_event_sui_received_mist(&seed_event) == ONE_SUI_MIST, 8);
+    assert!(
+        msui::founder_seed_mint_event_msui_minted_base_units(&seed_event) ==
+            ONE_SUI_MSUI_BASE_UNITS,
+        9,
+    );
 
     ts::return_shared(reserve);
     ts::return_shared(treasury);
@@ -182,15 +193,84 @@ fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
 
     scenario.next_tx(USER);
     let minted: Coin<MSUI> = scenario.take_from_sender();
-    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 5);
+    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 10);
     scenario.return_to_sender(minted);
 
     scenario.end();
 }
 
 #[test]
+#[expected_failure(abort_code = msui::E_MINT_TOO_SMALL)]
+fun admin_seed_mint_below_minimum_aborts() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(DEFAULT_MIN_MINT_MIST - 1, scenario.ctx());
+
+    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_MAX_SUPPLY_EXCEEDED)]
+fun admin_seed_mint_beyond_max_supply_aborts() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    msui::set_mint_window(
+        &cap,
+        &mut reserve,
+        msui::phase_closed(),
+        MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI,
+        0,
+    );
+    let first_payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        first_payment,
+        ADMIN,
+        scenario.ctx(),
+    );
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(cap);
+
+    scenario.next_tx(ADMIN);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    scenario.return_to_sender(minted);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let second_payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        second_payment,
+        USER,
+        scenario.ctx(),
+    );
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
 #[expected_failure]
-fun non_admin_cannot_seed_mint_without_admin_cap() {
+fun user_wallet_cannot_take_admin_cap_for_seed_mint() {
     let mut scenario = ts::begin(ADMIN);
 
     msui::init_for_testing(scenario.ctx());
