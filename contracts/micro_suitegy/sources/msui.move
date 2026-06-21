@@ -16,6 +16,8 @@ const E_WINDOW_CAP_EXCEEDED: u64 = 5;
 const E_SFT_REWARD_DISABLED: u64 = 6;
 const E_SFT_REWARD_POOL_EXHAUSTED: u64 = 7;
 const E_SFT_REWARD_OVERFLOW: u64 = 8;
+const E_VOTER_PASS_WRONG_OWNER: u64 = 9;
+const E_VOTER_PASS_CAP_EXCEEDED: u64 = 10;
 
 const U64_MAX: u128 = 18_446_744_073_709_551_615;
 const U128_MAX: u128 = 340_282_366_920_938_463_463_374_607_431_768_211_455;
@@ -25,6 +27,7 @@ const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
 const DEFAULT_MIN_MINT_MIST: u64 = 100_000_000;
 const DEFAULT_MAX_SUPPLY_BASE_UNITS: u64 = 1_000_000_000_000_000_000;
 const DEFAULT_SFT_REWARD_SUI_EQUIVALENT_MIST: u64 = 100_000_000;
+const DEFAULT_VOTER_PASS_CAP_MIST: u64 = 100_000_000_000;
 const STATUS_DISABLED: u8 = 0;
 const GOVERNANCE_MODE_SIGNAL_ONLY: u8 = 0;
 const PHASE_CLOSED: u8 = 0;
@@ -35,6 +38,13 @@ public struct MSUI has drop {}
 
 public struct AdminCap has key, store {
     id: UID,
+}
+
+public struct VoterMintPass has key {
+    id: UID,
+    owner: address,
+    cap_mist: u64,
+    used_mist: u64,
 }
 
 public struct ReserveState has key {
@@ -77,6 +87,14 @@ public struct MintEvent has copy, drop {
     msui_minted_base_units: u64,
 }
 
+public struct VoterMintEvent has copy, drop {
+    voter: address,
+    sui_received_mist: u64,
+    msui_minted_base_units: u64,
+    pass_used_mist: u64,
+    pass_cap_mist: u64,
+}
+
 public struct FounderSeedMintEvent has copy, drop {
     admin: address,
     recipient: address,
@@ -110,6 +128,31 @@ public fun founder_seed_mint_event_sui_received_mist(event: &FounderSeedMintEven
 #[test_only]
 public fun founder_seed_mint_event_msui_minted_base_units(event: &FounderSeedMintEvent): u64 {
     event.msui_minted_base_units
+}
+
+#[test_only]
+public fun voter_mint_event_voter(event: &VoterMintEvent): address {
+    event.voter
+}
+
+#[test_only]
+public fun voter_mint_event_sui_received_mist(event: &VoterMintEvent): u64 {
+    event.sui_received_mist
+}
+
+#[test_only]
+public fun voter_mint_event_msui_minted_base_units(event: &VoterMintEvent): u64 {
+    event.msui_minted_base_units
+}
+
+#[test_only]
+public fun voter_mint_event_pass_used_mist(event: &VoterMintEvent): u64 {
+    event.pass_used_mist
+}
+
+#[test_only]
+public fun voter_mint_event_pass_cap_mist(event: &VoterMintEvent): u64 {
+    event.pass_cap_mist
 }
 
 #[test_only]
@@ -221,6 +264,20 @@ public fun set_mint_window(
     state.active_window_minted_mist = 0;
 }
 
+public fun create_voter_mint_pass(
+    _: &AdminCap,
+    owner: address,
+    cap_mist: u64,
+    ctx: &mut TxContext,
+) {
+    transfer::transfer(VoterMintPass {
+        id: object::new(ctx),
+        owner,
+        cap_mist,
+        used_mist: 0,
+    }, owner)
+}
+
 #[allow(lint(self_transfer))]
 public fun mint(
     state: &mut ReserveState,
@@ -255,6 +312,49 @@ public fun mint(
         minter: ctx.sender(),
         sui_received_mist: payment_mist,
         msui_minted_base_units: minted_base_units,
+    });
+    transfer::public_transfer(minted, ctx.sender())
+}
+
+#[allow(lint(self_transfer))]
+public fun mint_with_voter_pass(
+    state: &mut ReserveState,
+    treasury: &mut TreasuryVault,
+    pass: &mut VoterMintPass,
+    payment: Coin<SUI>,
+    ctx: &mut TxContext,
+) {
+    assert!(ctx.sender() == pass.owner, E_VOTER_PASS_WRONG_OWNER);
+    assert!(state.mint_enabled, E_MINT_PAUSED);
+    assert!(state.mint_phase == PHASE_VOTER_PRIORITY, E_WRONG_MINT_PHASE);
+
+    let payment_mist = coin::value(&payment);
+    let next_pass_used = (pass.used_mist as u128) + (payment_mist as u128);
+    assert!(next_pass_used <= (pass.cap_mist as u128), E_VOTER_PASS_CAP_EXCEEDED);
+    let next_window_minted =
+        (state.active_window_minted_mist as u128) + (payment_mist as u128);
+    assert!(
+        next_window_minted <= (state.active_window_cap_mist as u128),
+        E_WINDOW_CAP_EXCEEDED,
+    );
+
+    let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
+    let (minted, minted_base_units) = deposit_and_mint(
+        state,
+        treasury,
+        payment,
+        rate_msui_per_sui,
+        ctx,
+    );
+    pass.used_mist = (next_pass_used as u64);
+    state.active_window_minted_mist = (next_window_minted as u64);
+
+    event::emit(VoterMintEvent {
+        voter: ctx.sender(),
+        sui_received_mist: payment_mist,
+        msui_minted_base_units: minted_base_units,
+        pass_used_mist: pass.used_mist,
+        pass_cap_mist: pass.cap_mist,
     });
     transfer::public_transfer(minted, ctx.sender())
 }
@@ -443,6 +543,14 @@ public fun error_sft_reward_overflow(): u64 {
     E_SFT_REWARD_OVERFLOW
 }
 
+public fun error_voter_pass_wrong_owner(): u64 {
+    E_VOTER_PASS_WRONG_OWNER
+}
+
+public fun error_voter_pass_cap_exceeded(): u64 {
+    E_VOTER_PASS_CAP_EXCEEDED
+}
+
 public fun phase_closed(): u8 {
     PHASE_CLOSED
 }
@@ -461,6 +569,22 @@ public fun mist_per_sui(): u128 {
 
 public fun msui_base_units_per_msui(): u128 {
     MSUI_BASE_UNITS_PER_MSUI
+}
+
+public fun default_voter_pass_cap_mist(): u64 {
+    DEFAULT_VOTER_PASS_CAP_MIST
+}
+
+public fun voter_mint_pass_owner(pass: &VoterMintPass): address {
+    pass.owner
+}
+
+public fun voter_mint_pass_cap_mist(pass: &VoterMintPass): u64 {
+    pass.cap_mist
+}
+
+public fun voter_mint_pass_used_mist(pass: &VoterMintPass): u64 {
+    pass.used_mist
 }
 
 public fun mint_rate_msui_per_sui(state: &ReserveState): u64 {

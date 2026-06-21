@@ -1,7 +1,7 @@
 #[test_only]
 module micro_suitegy::msui_tests;
 
-use micro_suitegy::msui::{Self, AdminCap, MSUI, ReserveState, TreasuryVault};
+use micro_suitegy::msui::{Self, AdminCap, MSUI, ReserveState, TreasuryVault, VoterMintPass};
 use outage_chronicles::outage_chronicles::{
     Self as outage,
     AdminCap as OutageAdminCap,
@@ -16,6 +16,8 @@ use sui::test_scenario as ts;
 
 const ADMIN: address = @0xA11CE;
 const USER: address = @0xB0B;
+const VOTER: address = @0xC0DE;
+const OTHER_USER: address = @0xD00D;
 const DISABLED: u8 = 0;
 const GOVERNANCE_MODE_SIGNAL_ONLY: u8 = 0;
 const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
@@ -26,8 +28,13 @@ const ONE_SUI_MIST: u64 = 1_000_000_000;
 const SIX_TENTHS_SUI_MIST: u64 = 600_000_000;
 const HALF_SUI_MIST: u64 = 500_000_000;
 const TWO_SUI_MIST: u64 = 2_000_000_000;
+const TWENTY_SUI_MIST: u64 = 20_000_000_000;
+const SIXTY_SUI_MIST: u64 = 60_000_000_000;
 const FIFTY_SUI_MIST: u64 = 50_000_000_000;
+const VOTER_PASS_CAP_MIST: u64 = 100_000_000_000;
+const VOTER_WINDOW_CAP_MIST: u64 = 150_000_000_000;
 const ONE_SUI_MSUI_BASE_UNITS: u64 = 1_000_000_000_000;
+const TWENTY_SUI_MSUI_BASE_UNITS: u64 = 20_000_000_000_000;
 const SFT_REWARD_SUI_EQUIVALENT_MIST: u64 = 100_000_000;
 const SFT_REWARD_MAX_CLAIMS_FOR_50_SUI: u64 = 500;
 const ONE_SFT_REWARD_MSUI_BASE_UNITS: u64 = 100_000_000_000;
@@ -42,6 +49,22 @@ fun open_public_window(
 ) {
     msui::set_mint_enabled(cap, reserve, true);
     msui::set_mint_window(cap, reserve, msui::phase_public(), rate_msui_per_sui, cap_mist)
+}
+
+fun open_voter_window(
+    cap: &AdminCap,
+    reserve: &mut ReserveState,
+    rate_msui_per_sui: u64,
+    cap_mist: u64,
+) {
+    msui::set_mint_enabled(cap, reserve, true);
+    msui::set_mint_window(
+        cap,
+        reserve,
+        msui::phase_voter_priority(),
+        rate_msui_per_sui,
+        cap_mist,
+    )
 }
 
 #[test]
@@ -687,6 +710,271 @@ fun burn_sft_reward_amount_ignores_paid_mint_rate_changes() {
     scenario.return_to_sender(reward);
 
     scenario.end();
+}
+
+#[test]
+fun admin_creates_voter_pass_with_owner_and_cap() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+
+    assert!(msui::default_voter_pass_cap_mist() == VOTER_PASS_CAP_MIST, 0);
+    msui::create_voter_mint_pass(
+        &cap,
+        VOTER,
+        msui::default_voter_pass_cap_mist(),
+        scenario.ctx(),
+    );
+
+    scenario.return_to_sender(cap);
+
+    scenario.next_tx(VOTER);
+    let pass: VoterMintPass = scenario.take_from_sender();
+    assert!(msui::voter_mint_pass_owner(&pass) == VOTER, 1);
+    assert!(msui::voter_mint_pass_cap_mist(&pass) == VOTER_PASS_CAP_MIST, 2);
+    assert!(msui::voter_mint_pass_used_mist(&pass) == 0, 3);
+    scenario.return_to_sender(pass);
+
+    let reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.end();
+}
+
+#[test]
+fun pass_owner_can_mint_in_voter_priority_phase_and_updates_accounting() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::create_voter_mint_pass(&cap, VOTER, VOTER_PASS_CAP_MIST, scenario.ctx());
+    open_voter_window(
+        &cap,
+        &mut reserve,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        VOTER_WINDOW_CAP_MIST,
+    );
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(VOTER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = scenario.take_from_sender();
+    let payment = coin::mint_for_testing<SUI>(TWENTY_SUI_MIST, scenario.ctx());
+
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        payment,
+        scenario.ctx(),
+    );
+
+    assert!(msui::voter_mint_pass_used_mist(&pass) == TWENTY_SUI_MIST, 0);
+    assert!(msui::active_window_minted_mist(&reserve) == TWENTY_SUI_MIST, 1);
+    assert!(msui::treasury_balance_mist(&treasury) == TWENTY_SUI_MIST, 2);
+    assert!(msui::treasury_total_sui_received_mist(&treasury) == TWENTY_SUI_MIST, 3);
+    assert!(msui::total_minted_base_units(&reserve) == TWENTY_SUI_MSUI_BASE_UNITS, 4);
+    assert!(event::num_events() == 1, 5);
+    let voter_event = event::events_by_type<msui::VoterMintEvent>()[0];
+    assert!(msui::voter_mint_event_voter(&voter_event) == VOTER, 6);
+    assert!(msui::voter_mint_event_sui_received_mist(&voter_event) == TWENTY_SUI_MIST, 7);
+    assert!(
+        msui::voter_mint_event_msui_minted_base_units(&voter_event) ==
+            TWENTY_SUI_MSUI_BASE_UNITS,
+        8,
+    );
+    assert!(msui::voter_mint_event_pass_used_mist(&voter_event) == TWENTY_SUI_MIST, 9);
+    assert!(msui::voter_mint_event_pass_cap_mist(&voter_event) == VOTER_PASS_CAP_MIST, 10);
+
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(pass);
+
+    scenario.next_tx(VOTER);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&minted) == TWENTY_SUI_MSUI_BASE_UNITS, 11);
+    scenario.return_to_sender(minted);
+
+    scenario.end();
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_VOTER_PASS_WRONG_OWNER)]
+fun non_owner_cannot_use_voter_pass() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::create_voter_mint_pass(&cap, VOTER, VOTER_PASS_CAP_MIST, scenario.ctx());
+    open_voter_window(
+        &cap,
+        &mut reserve,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        VOTER_WINDOW_CAP_MIST,
+    );
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(OTHER_USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = ts::take_from_address(&scenario, VOTER);
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        payment,
+        scenario.ctx(),
+    );
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_VOTER_PASS_CAP_EXCEEDED)]
+fun pass_cannot_exceed_cap_across_multiple_mints() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::create_voter_mint_pass(&cap, VOTER, VOTER_PASS_CAP_MIST, scenario.ctx());
+    open_voter_window(
+        &cap,
+        &mut reserve,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        VOTER_WINDOW_CAP_MIST,
+    );
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(VOTER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = scenario.take_from_sender();
+    let first_payment = coin::mint_for_testing<SUI>(SIXTY_SUI_MIST, scenario.ctx());
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        first_payment,
+        scenario.ctx(),
+    );
+    assert!(msui::voter_mint_pass_used_mist(&pass) == SIXTY_SUI_MIST, 0);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(pass);
+
+    scenario.next_tx(VOTER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = scenario.take_from_sender();
+    let second_payment = coin::mint_for_testing<SUI>(SIXTY_SUI_MIST, scenario.ctx());
+
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        second_payment,
+        scenario.ctx(),
+    );
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_WRONG_MINT_PHASE)]
+fun pass_cannot_mint_during_closed_phase() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::create_voter_mint_pass(&cap, VOTER, VOTER_PASS_CAP_MIST, scenario.ctx());
+    msui::set_mint_enabled(&cap, &mut reserve, true);
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(VOTER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = scenario.take_from_sender();
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        payment,
+        scenario.ctx(),
+    );
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_WRONG_MINT_PHASE)]
+fun pass_cannot_mint_during_public_phase() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let treasury: TreasuryVault = scenario.take_shared();
+    msui::create_voter_mint_pass(&cap, VOTER, VOTER_PASS_CAP_MIST, scenario.ctx());
+    open_public_window(
+        &cap,
+        &mut reserve,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        VOTER_WINDOW_CAP_MIST,
+    );
+    scenario.return_to_sender(cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+
+    scenario.next_tx(VOTER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut pass: VoterMintPass = scenario.take_from_sender();
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::mint_with_voter_pass(
+        &mut reserve,
+        &mut treasury,
+        &mut pass,
+        payment,
+        scenario.ctx(),
+    );
+
+    abort E_TEST_UNEXPECTED_SUCCESS
 }
 
 #[test]
