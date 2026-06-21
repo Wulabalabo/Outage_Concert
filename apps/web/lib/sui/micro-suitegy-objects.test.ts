@@ -5,6 +5,7 @@ import {
   msuiCoinType,
   parseReserveStateObject,
   parseTreasuryVaultObject,
+  parseVoterMintPassObject,
 } from "./micro-suitegy-objects";
 
 const packageId = "0xabc";
@@ -25,14 +26,24 @@ describe("parseReserveStateObject", () => {
         type: `${packageId}::msui::ReserveState`,
         fields: {
           mint_enabled: true,
+          mint_phase: "4",
           mint_rate_msui_per_sui: "1500",
           min_mint_mist: "1000000000",
+          active_window_rate_msui_per_sui: "1750",
+          active_window_cap_mist: "50000000000",
+          active_window_minted_mist: "7000000000",
           max_supply_base_units: "21000000000000000000",
           total_minted_base_units: "1500000000",
           total_burned_for_signal_base_units: "250000000",
           redeem_status: "1",
           risk_sleeve_status: 2,
           governance_mode: "3",
+          sft_reward_enabled: false,
+          sft_reward_sui_equivalent_mist: "100000000",
+          sft_reward_rate_msui_per_sui: "250",
+          sft_reward_sponsored_mist: "300000000",
+          sft_reward_claimed_count: "2",
+          sft_reward_max_claim_count: "100",
         },
       },
     },
@@ -42,14 +53,24 @@ describe("parseReserveStateObject", () => {
     expect(parseReserveStateObject(reserveStateObject, packageId)).toEqual({
       objectId: "0xreserve",
       mintEnabled: true,
+      mintPhase: 4,
       mintRateMsuiPerSui: 1500,
       minMintMist: 1_000_000_000n,
+      activeWindowRateMsuiPerSui: 1750,
+      activeWindowCapMist: 50_000_000_000n,
+      activeWindowMintedMist: 7_000_000_000n,
       maxSupplyBaseUnits: 21_000_000_000_000_000_000n,
       totalMintedBaseUnits: 1_500_000_000n,
       totalBurnedForSignalBaseUnits: 250_000_000n,
       redeemStatus: 1,
       riskSleeveStatus: 2,
       governanceMode: 3,
+      sftRewardEnabled: false,
+      sftRewardSuiEquivalentMist: 100_000_000n,
+      sftRewardRateMsuiPerSui: 250,
+      sftRewardSponsoredMist: 300_000_000n,
+      sftRewardClaimedCount: 2n,
+      sftRewardMaxClaimCount: 100n,
     });
   });
 
@@ -128,6 +149,126 @@ describe("parseReserveStateObject", () => {
               fields: {
                 ...reserveStateObject.data.content.fields,
                 redeem_status: "256",
+              },
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toBeNull();
+  });
+
+  it("rejects malformed new reserve phase and reward/window values", () => {
+    for (const [field, value] of [
+      ["mint_phase", "256"],
+      ["active_window_rate_msui_per_sui", "9007199254740992"],
+      ["sft_reward_sponsored_mist", "-1"],
+    ] as const) {
+      expect(
+        parseReserveStateObject(
+          {
+            ...reserveStateObject,
+            data: {
+              ...reserveStateObject.data,
+              content: {
+                ...reserveStateObject.data.content,
+                fields: {
+                  ...reserveStateObject.data.content.fields,
+                  [field]: value,
+                },
+              },
+            },
+          },
+          packageId,
+        ),
+      ).toBeNull();
+    }
+  });
+});
+
+describe("parseVoterMintPassObject", () => {
+  const voterMintPassObject = {
+    data: {
+      objectId: "0xpass",
+      content: {
+        dataType: "moveObject",
+        type: `${packageId}::msui::VoterMintPass`,
+        fields: {
+          owner: "0xowner",
+          cap_mist: "10000000000",
+          used_mist: "2500000000",
+        },
+      },
+    },
+  };
+
+  it("parses a JSON-RPC VoterMintPass move object", () => {
+    expect(parseVoterMintPassObject(voterMintPassObject, packageId)).toEqual({
+      objectId: "0xpass",
+      owner: "0xowner",
+      capMist: 10_000_000_000n,
+      usedMist: 2_500_000_000n,
+    });
+  });
+
+  it("parses a gRPC json VoterMintPass object", () => {
+    expect(
+      parseVoterMintPassObject(
+        {
+          object: {
+            objectId: "0xpass-json",
+            json: {
+              type: `${packageId}::msui::VoterMintPass`,
+              owner: "0xowner",
+              cap_mist: { value: "12000000000" },
+              used_mist: { fields: { value: "3000000000" } },
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toEqual({
+      objectId: "0xpass-json",
+      owner: "0xowner",
+      capMist: 12_000_000_000n,
+      usedMist: 3_000_000_000n,
+    });
+  });
+
+  it("rejects the wrong object type", () => {
+    expect(
+      parseVoterMintPassObject(
+        {
+          ...voterMintPassObject,
+          data: {
+            ...voterMintPassObject.data,
+            content: {
+              ...voterMintPassObject.data.content,
+              type: `${packageId}::msui::ReserveState`,
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["owner", 42],
+    ["cap_mist", "not-a-number"],
+    ["used_mist", "-1"],
+  ] as const)("rejects malformed %s", (field, value) => {
+    expect(
+      parseVoterMintPassObject(
+        {
+          ...voterMintPassObject,
+          data: {
+            ...voterMintPassObject.data,
+            content: {
+              ...voterMintPassObject.data.content,
+              fields: {
+                ...voterMintPassObject.data.content.fields,
+                [field]: value,
               },
             },
           },

@@ -4,14 +4,24 @@ const MSUI_BASE_UNIT = 10n ** MSUI_DECIMALS;
 export type ReserveStateView = {
   objectId: string;
   mintEnabled: boolean;
+  mintPhase: number;
   mintRateMsuiPerSui: number;
   minMintMist: bigint;
+  activeWindowRateMsuiPerSui: number;
+  activeWindowCapMist: bigint;
+  activeWindowMintedMist: bigint;
   maxSupplyBaseUnits: bigint;
   totalMintedBaseUnits: bigint;
   totalBurnedForSignalBaseUnits: bigint;
   redeemStatus: number;
   riskSleeveStatus: number;
   governanceMode: number;
+  sftRewardEnabled: boolean;
+  sftRewardSuiEquivalentMist: bigint;
+  sftRewardRateMsuiPerSui: number;
+  sftRewardSponsoredMist: bigint;
+  sftRewardClaimedCount: bigint;
+  sftRewardMaxClaimCount: bigint;
 };
 
 export type TreasuryVaultView = {
@@ -21,6 +31,13 @@ export type TreasuryVaultView = {
   totalSuiWithdrawnMist: bigint;
   reservedSuiMist: bigint;
   deployedSuiMist: bigint;
+};
+
+export type VoterMintPassView = {
+  objectId: string;
+  owner: string;
+  capMist: bigint;
+  usedMist: bigint;
 };
 
 type MoveObjectContent = {
@@ -122,7 +139,7 @@ function getMoveObject(response: SuiObjectResponseLike): MoveObjectLike {
   };
 }
 
-function requiredType(packageId: string, structName: "ReserveState" | "TreasuryVault"): string {
+function requiredType(packageId: string, structName: "ReserveState" | "TreasuryVault" | "VoterMintPass"): string {
   return `${packageId}::msui::${structName}`;
 }
 
@@ -138,25 +155,45 @@ export function parseReserveStateObject(response: SuiObjectResponseLike, package
   }
 
   const mintEnabled = asBoolean(object.fields.mint_enabled);
+  const mintPhase = asU8(object.fields.mint_phase);
   const mintRateMsuiPerSui = asSmallNumber(object.fields.mint_rate_msui_per_sui);
   const minMintMist = asBigInt(object.fields.min_mint_mist);
+  const activeWindowRateMsuiPerSui = asSmallNumber(object.fields.active_window_rate_msui_per_sui);
+  const activeWindowCapMist = asBigInt(object.fields.active_window_cap_mist);
+  const activeWindowMintedMist = asBigInt(object.fields.active_window_minted_mist);
   const maxSupplyBaseUnits = asBigInt(object.fields.max_supply_base_units);
   const totalMintedBaseUnits = asBigInt(object.fields.total_minted_base_units);
   const totalBurnedForSignalBaseUnits = asBigInt(object.fields.total_burned_for_signal_base_units);
   const redeemStatus = asU8(object.fields.redeem_status);
   const riskSleeveStatus = asU8(object.fields.risk_sleeve_status);
   const governanceMode = asU8(object.fields.governance_mode);
+  const sftRewardEnabled = asBoolean(object.fields.sft_reward_enabled);
+  const sftRewardSuiEquivalentMist = asBigInt(object.fields.sft_reward_sui_equivalent_mist);
+  const sftRewardRateMsuiPerSui = asSmallNumber(object.fields.sft_reward_rate_msui_per_sui);
+  const sftRewardSponsoredMist = asBigInt(object.fields.sft_reward_sponsored_mist);
+  const sftRewardClaimedCount = asBigInt(object.fields.sft_reward_claimed_count);
+  const sftRewardMaxClaimCount = asBigInt(object.fields.sft_reward_max_claim_count);
 
   if (
     mintEnabled === null ||
+    mintPhase === null ||
     mintRateMsuiPerSui === null ||
     minMintMist === null ||
+    activeWindowRateMsuiPerSui === null ||
+    activeWindowCapMist === null ||
+    activeWindowMintedMist === null ||
     maxSupplyBaseUnits === null ||
     totalMintedBaseUnits === null ||
     totalBurnedForSignalBaseUnits === null ||
     redeemStatus === null ||
     riskSleeveStatus === null ||
-    governanceMode === null
+    governanceMode === null ||
+    sftRewardEnabled === null ||
+    sftRewardSuiEquivalentMist === null ||
+    sftRewardRateMsuiPerSui === null ||
+    sftRewardSponsoredMist === null ||
+    sftRewardClaimedCount === null ||
+    sftRewardMaxClaimCount === null
   ) {
     return null;
   }
@@ -164,14 +201,24 @@ export function parseReserveStateObject(response: SuiObjectResponseLike, package
   return {
     objectId: object.objectId,
     mintEnabled,
+    mintPhase,
     mintRateMsuiPerSui,
     minMintMist,
+    activeWindowRateMsuiPerSui,
+    activeWindowCapMist,
+    activeWindowMintedMist,
     maxSupplyBaseUnits,
     totalMintedBaseUnits,
     totalBurnedForSignalBaseUnits,
     redeemStatus,
     riskSleeveStatus,
     governanceMode,
+    sftRewardEnabled,
+    sftRewardSuiEquivalentMist,
+    sftRewardRateMsuiPerSui,
+    sftRewardSponsoredMist,
+    sftRewardClaimedCount,
+    sftRewardMaxClaimCount,
   };
 }
 
@@ -205,6 +252,32 @@ export function parseTreasuryVaultObject(response: SuiObjectResponseLike, packag
     totalSuiWithdrawnMist,
     reservedSuiMist,
     deployedSuiMist,
+  };
+}
+
+export function parseVoterMintPassObject(
+  response: SuiObjectResponseLike,
+  packageId: string,
+): VoterMintPassView | null {
+  const object = getMoveObject(response);
+
+  if (!object.objectId || object.type !== requiredType(packageId, "VoterMintPass") || !object.fields) {
+    return null;
+  }
+
+  const owner = asString(object.fields.owner);
+  const capMist = asBigInt(object.fields.cap_mist);
+  const usedMist = asBigInt(object.fields.used_mist);
+
+  if (owner === null || capMist === null || usedMist === null) {
+    return null;
+  }
+
+  return {
+    objectId: object.objectId,
+    owner,
+    capMist,
+    usedMist,
   };
 }
 
