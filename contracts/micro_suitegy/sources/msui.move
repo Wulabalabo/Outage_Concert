@@ -10,6 +10,8 @@ const E_MINT_PAUSED: u64 = 0;
 const E_MINT_TOO_SMALL: u64 = 1;
 const E_MAX_SUPPLY_EXCEEDED: u64 = 2;
 const E_MINT_OVERFLOW: u64 = 3;
+const E_WRONG_MINT_PHASE: u64 = 4;
+const E_WINDOW_CAP_EXCEEDED: u64 = 5;
 
 const U64_MAX: u128 = 18_446_744_073_709_551_615;
 const U128_MAX: u128 = 340_282_366_920_938_463_463_374_607_431_768_211_455;
@@ -20,6 +22,9 @@ const DEFAULT_MIN_MINT_MIST: u64 = 100_000_000;
 const DEFAULT_MAX_SUPPLY_BASE_UNITS: u64 = 1_000_000_000_000_000_000;
 const STATUS_DISABLED: u8 = 0;
 const GOVERNANCE_MODE_SIGNAL_ONLY: u8 = 0;
+const PHASE_CLOSED: u8 = 0;
+const PHASE_VOTER_PRIORITY: u8 = 1;
+const PHASE_PUBLIC: u8 = 2;
 
 public struct MSUI has drop {}
 
@@ -32,6 +37,10 @@ public struct ReserveState has key {
     treasury_cap: TreasuryCap<MSUI>,
     mint_enabled: bool,
     mint_rate_msui_per_sui: u64,
+    mint_phase: u8,
+    active_window_rate_msui_per_sui: u64,
+    active_window_cap_mist: u64,
+    active_window_minted_mist: u64,
     min_mint_mist: u64,
     max_supply_base_units: u64,
     total_minted_base_units: u64,
@@ -84,6 +93,10 @@ fun create_initial_state(witness: MSUI, ctx: &mut TxContext) {
         treasury_cap,
         mint_enabled: false,
         mint_rate_msui_per_sui: DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        mint_phase: PHASE_CLOSED,
+        active_window_rate_msui_per_sui: DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        active_window_cap_mist: 0,
+        active_window_minted_mist: 0,
         min_mint_mist: DEFAULT_MIN_MINT_MIST,
         max_supply_base_units: DEFAULT_MAX_SUPPLY_BASE_UNITS,
         total_minted_base_units: 0,
@@ -107,7 +120,24 @@ public fun set_mint_enabled(_: &AdminCap, state: &mut ReserveState, enabled: boo
 }
 
 public fun set_mint_rate(_: &AdminCap, state: &mut ReserveState, mint_rate_msui_per_sui: u64) {
-    state.mint_rate_msui_per_sui = mint_rate_msui_per_sui
+    state.mint_rate_msui_per_sui = mint_rate_msui_per_sui;
+    state.active_window_rate_msui_per_sui = mint_rate_msui_per_sui
+}
+
+public fun set_mint_window(
+    _: &AdminCap,
+    state: &mut ReserveState,
+    phase: u8,
+    rate_msui_per_sui: u64,
+    cap_mist: u64,
+) {
+    assert!(phase <= PHASE_PUBLIC, E_WRONG_MINT_PHASE);
+    assert!(rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
+    state.mint_phase = phase;
+    state.mint_rate_msui_per_sui = rate_msui_per_sui;
+    state.active_window_rate_msui_per_sui = rate_msui_per_sui;
+    state.active_window_cap_mist = cap_mist;
+    state.active_window_minted_mist = 0;
 }
 
 #[allow(lint(self_transfer))]
@@ -118,12 +148,20 @@ public fun mint(
     ctx: &mut TxContext,
 ) {
     assert!(state.mint_enabled, E_MINT_PAUSED);
+    assert!(state.mint_phase == PHASE_PUBLIC, E_WRONG_MINT_PHASE);
 
     let payment_mist = coin::value(&payment);
     assert!(payment_mist >= state.min_mint_mist, E_MINT_TOO_SMALL);
-    assert!(state.mint_rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
+    assert!(state.active_window_rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
+    let next_window_minted =
+        (state.active_window_minted_mist as u128) + (payment_mist as u128);
+    assert!(
+        next_window_minted <= (state.active_window_cap_mist as u128),
+        E_WINDOW_CAP_EXCEEDED,
+    );
 
-    let minted_base_units = calculate_mint_base_units(payment_mist, state.mint_rate_msui_per_sui);
+    let minted_base_units =
+        calculate_mint_base_units(payment_mist, state.active_window_rate_msui_per_sui);
     assert!(minted_base_units > 0, E_MINT_TOO_SMALL);
 
     let next_total_minted =
@@ -137,6 +175,7 @@ public fun mint(
     balance::join(&mut treasury.balance, coin::into_balance(payment));
     treasury.total_sui_received_mist = (next_total_received as u64);
     state.total_minted_base_units = (next_total_minted as u64);
+    state.active_window_minted_mist = (next_window_minted as u64);
 
     let minted = coin::mint(&mut state.treasury_cap, minted_base_units, ctx);
     event::emit(MintEvent {
@@ -179,6 +218,26 @@ public fun error_mint_overflow(): u64 {
     E_MINT_OVERFLOW
 }
 
+public fun error_wrong_mint_phase(): u64 {
+    E_WRONG_MINT_PHASE
+}
+
+public fun error_window_cap_exceeded(): u64 {
+    E_WINDOW_CAP_EXCEEDED
+}
+
+public fun phase_closed(): u8 {
+    PHASE_CLOSED
+}
+
+public fun phase_voter_priority(): u8 {
+    PHASE_VOTER_PRIORITY
+}
+
+public fun phase_public(): u8 {
+    PHASE_PUBLIC
+}
+
 public fun mist_per_sui(): u128 {
     MIST_PER_SUI
 }
@@ -189,6 +248,22 @@ public fun msui_base_units_per_msui(): u128 {
 
 public fun mint_rate_msui_per_sui(state: &ReserveState): u64 {
     state.mint_rate_msui_per_sui
+}
+
+public fun mint_phase(state: &ReserveState): u8 {
+    state.mint_phase
+}
+
+public fun active_window_rate_msui_per_sui(state: &ReserveState): u64 {
+    state.active_window_rate_msui_per_sui
+}
+
+public fun active_window_cap_mist(state: &ReserveState): u64 {
+    state.active_window_cap_mist
+}
+
+public fun active_window_minted_mist(state: &ReserveState): u64 {
+    state.active_window_minted_mist
 }
 
 public fun min_mint_mist(state: &ReserveState): u64 {

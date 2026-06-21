@@ -14,9 +14,22 @@ const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
 const DEFAULT_MIN_MINT_MIST: u64 = 100_000_000;
 const DEFAULT_MAX_SUPPLY_BASE_UNITS: u64 = 1_000_000_000_000_000_000;
 const ONE_SUI_MIST: u64 = 1_000_000_000;
+const SIX_TENTHS_SUI_MIST: u64 = 600_000_000;
+const HALF_SUI_MIST: u64 = 500_000_000;
+const TWO_SUI_MIST: u64 = 2_000_000_000;
 const ONE_SUI_MSUI_BASE_UNITS: u64 = 1_000_000_000_000;
 const MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI: u64 = 1_000_000_000;
 const E_TEST_UNEXPECTED_SUCCESS: u64 = 99;
+
+fun open_public_window(
+    cap: &AdminCap,
+    reserve: &mut ReserveState,
+    rate_msui_per_sui: u64,
+    cap_mist: u64,
+) {
+    msui::set_mint_enabled(cap, reserve, true);
+    msui::set_mint_window(cap, reserve, msui::phase_public(), rate_msui_per_sui, cap_mist)
+}
 
 #[test]
 fun init_creates_reserve_and_treasury_with_default_values() {
@@ -30,18 +43,25 @@ fun init_creates_reserve_and_treasury_with_default_values() {
 
     assert!(!msui::mint_enabled(&reserve), 0);
     assert!(msui::mint_rate_msui_per_sui(&reserve) == DEFAULT_MINT_RATE_MSUI_PER_SUI, 1);
-    assert!(msui::min_mint_mist(&reserve) == DEFAULT_MIN_MINT_MIST, 2);
-    assert!(msui::max_supply_base_units(&reserve) == DEFAULT_MAX_SUPPLY_BASE_UNITS, 3);
-    assert!(msui::total_minted_base_units(&reserve) == 0, 4);
-    assert!(msui::total_burned_for_signal_base_units(&reserve) == 0, 5);
-    assert!(msui::redeem_status(&reserve) == DISABLED, 6);
-    assert!(msui::risk_sleeve_status(&reserve) == DISABLED, 7);
-    assert!(msui::governance_mode(&reserve) == GOVERNANCE_MODE_SIGNAL_ONLY, 8);
-    assert!(msui::treasury_balance_mist(&treasury) == 0, 9);
-    assert!(msui::treasury_total_sui_received_mist(&treasury) == 0, 10);
-    assert!(msui::treasury_total_sui_withdrawn_mist(&treasury) == 0, 11);
-    assert!(msui::treasury_reserved_sui_mist(&treasury) == 0, 12);
-    assert!(msui::treasury_deployed_sui_mist(&treasury) == 0, 13);
+    assert!(msui::mint_phase(&reserve) == msui::phase_closed(), 2);
+    assert!(
+        msui::active_window_rate_msui_per_sui(&reserve) == DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        3,
+    );
+    assert!(msui::active_window_cap_mist(&reserve) == 0, 4);
+    assert!(msui::active_window_minted_mist(&reserve) == 0, 5);
+    assert!(msui::min_mint_mist(&reserve) == DEFAULT_MIN_MINT_MIST, 6);
+    assert!(msui::max_supply_base_units(&reserve) == DEFAULT_MAX_SUPPLY_BASE_UNITS, 7);
+    assert!(msui::total_minted_base_units(&reserve) == 0, 8);
+    assert!(msui::total_burned_for_signal_base_units(&reserve) == 0, 9);
+    assert!(msui::redeem_status(&reserve) == DISABLED, 10);
+    assert!(msui::risk_sleeve_status(&reserve) == DISABLED, 11);
+    assert!(msui::governance_mode(&reserve) == GOVERNANCE_MODE_SIGNAL_ONLY, 12);
+    assert!(msui::treasury_balance_mist(&treasury) == 0, 13);
+    assert!(msui::treasury_total_sui_received_mist(&treasury) == 0, 14);
+    assert!(msui::treasury_total_sui_withdrawn_mist(&treasury) == 0, 15);
+    assert!(msui::treasury_reserved_sui_mist(&treasury) == 0, 16);
+    assert!(msui::treasury_deployed_sui_mist(&treasury) == 0, 17);
 
     ts::return_shared(reserve);
     ts::return_shared(treasury);
@@ -86,6 +106,56 @@ fun mint_fails_when_mint_is_disabled() {
 }
 
 #[test]
+#[expected_failure(abort_code = msui::E_WRONG_MINT_PHASE)]
+fun public_mint_aborts_when_phase_closed() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    msui::set_mint_enabled(&cap, &mut reserve, true);
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_WINDOW_CAP_EXCEEDED)]
+fun public_mint_tracks_active_window_cap() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    open_public_window(&cap, &mut reserve, DEFAULT_MINT_RATE_MSUI_PER_SUI, ONE_SUI_MIST);
+    let first_payment = coin::mint_for_testing<SUI>(SIX_TENTHS_SUI_MIST, scenario.ctx());
+    msui::mint(&mut reserve, &mut treasury, first_payment, scenario.ctx());
+    assert!(msui::active_window_minted_mist(&reserve) == SIX_TENTHS_SUI_MIST, 0);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(cap);
+
+    scenario.next_tx(ADMIN);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    scenario.return_to_sender(minted);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let second_payment = coin::mint_for_testing<SUI>(HALF_SUI_MIST, scenario.ctx());
+
+    msui::mint(&mut reserve, &mut treasury, second_payment, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
 #[expected_failure(abort_code = msui::E_MINT_TOO_SMALL)]
 fun mint_below_minimum_aborts() {
     let mut scenario = ts::begin(ADMIN);
@@ -96,7 +166,7 @@ fun mint_below_minimum_aborts() {
     let cap: AdminCap = scenario.take_from_sender();
     let mut reserve: ReserveState = scenario.take_shared();
     let mut treasury: TreasuryVault = scenario.take_shared();
-    msui::set_mint_enabled(&cap, &mut reserve, true);
+    open_public_window(&cap, &mut reserve, DEFAULT_MINT_RATE_MSUI_PER_SUI, ONE_SUI_MIST);
     let payment = coin::mint_for_testing<SUI>(DEFAULT_MIN_MINT_MIST - 1, scenario.ctx());
 
     msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
@@ -114,7 +184,7 @@ fun minting_one_sui_mints_msui_and_updates_reserve_accounting() {
     let cap: AdminCap = scenario.take_from_sender();
     let mut reserve: ReserveState = scenario.take_shared();
     let mut treasury: TreasuryVault = scenario.take_shared();
-    msui::set_mint_enabled(&cap, &mut reserve, true);
+    open_public_window(&cap, &mut reserve, DEFAULT_MINT_RATE_MSUI_PER_SUI, ONE_SUI_MIST);
     let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
 
     msui::mint(&mut reserve, &mut treasury, payment, scenario.ctx());
@@ -146,7 +216,7 @@ fun non_admin_minter_receives_minted_msui() {
     let cap: AdminCap = scenario.take_from_sender();
     let mut reserve: ReserveState = scenario.take_shared();
     let treasury: TreasuryVault = scenario.take_shared();
-    msui::set_mint_enabled(&cap, &mut reserve, true);
+    open_public_window(&cap, &mut reserve, DEFAULT_MINT_RATE_MSUI_PER_SUI, ONE_SUI_MIST);
     scenario.return_to_sender(cap);
     ts::return_shared(reserve);
     ts::return_shared(treasury);
@@ -178,7 +248,7 @@ fun zero_rate_mint_aborts() {
     let cap: AdminCap = scenario.take_from_sender();
     let mut reserve: ReserveState = scenario.take_shared();
     let mut treasury: TreasuryVault = scenario.take_shared();
-    msui::set_mint_enabled(&cap, &mut reserve, true);
+    open_public_window(&cap, &mut reserve, DEFAULT_MINT_RATE_MSUI_PER_SUI, ONE_SUI_MIST);
     msui::set_mint_rate(&cap, &mut reserve, 0);
     let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
 
@@ -198,8 +268,7 @@ fun mint_beyond_max_supply_aborts() {
     let cap: AdminCap = scenario.take_from_sender();
     let mut reserve: ReserveState = scenario.take_shared();
     let mut treasury: TreasuryVault = scenario.take_shared();
-    msui::set_mint_enabled(&cap, &mut reserve, true);
-    msui::set_mint_rate(&cap, &mut reserve, MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI);
+    open_public_window(&cap, &mut reserve, MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI, TWO_SUI_MIST);
     let first_payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
     msui::mint(&mut reserve, &mut treasury, first_payment, scenario.ctx());
     ts::return_shared(reserve);
