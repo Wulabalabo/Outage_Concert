@@ -157,6 +157,56 @@ fun public_mint_aborts_when_active_window_cap_exceeded() {
 }
 
 #[test]
+fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+
+    assert!(msui::mint_phase(&reserve) == msui::phase_closed(), 0);
+    assert!(msui::treasury_balance_mist(&treasury) == ONE_SUI_MIST, 1);
+    assert!(msui::treasury_total_sui_received_mist(&treasury) == ONE_SUI_MIST, 2);
+    assert!(msui::total_minted_base_units(&reserve) == ONE_SUI_MSUI_BASE_UNITS, 3);
+    assert!(msui::active_window_minted_mist(&reserve) == 0, 4);
+
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(cap);
+
+    scenario.next_tx(USER);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 5);
+    scenario.return_to_sender(minted);
+
+    scenario.end();
+}
+
+#[test]
+#[expected_failure]
+fun non_admin_cannot_seed_mint_without_admin_cap() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(USER);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
 #[expected_failure(abort_code = msui::E_WRONG_MINT_PHASE)]
 fun set_mint_window_rejects_invalid_phase() {
     let mut scenario = ts::begin(ADMIN);

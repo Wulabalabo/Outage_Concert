@@ -158,8 +158,50 @@ public fun mint(
         E_WINDOW_CAP_EXCEEDED,
     );
 
-    let minted_base_units =
-        calculate_mint_base_units(payment_mist, state.active_window_rate_msui_per_sui);
+    let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
+    let minted = deposit_and_mint(
+        state,
+        treasury,
+        payment,
+        rate_msui_per_sui,
+        ctx,
+    );
+    state.active_window_minted_mist = (next_window_minted as u64);
+
+    let minted_base_units = coin::value(&minted);
+    event::emit(MintEvent {
+        minter: ctx.sender(),
+        sui_received_mist: payment_mist,
+        msui_minted_base_units: minted_base_units,
+    });
+    transfer::public_transfer(minted, ctx.sender())
+}
+
+public fun admin_seed_mint(
+    _: &AdminCap,
+    state: &mut ReserveState,
+    treasury: &mut TreasuryVault,
+    payment: Coin<SUI>,
+    recipient: address,
+    ctx: &mut TxContext,
+) {
+    let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
+    let minted = deposit_and_mint(state, treasury, payment, rate_msui_per_sui, ctx);
+    transfer::public_transfer(minted, recipient)
+}
+
+fun deposit_and_mint(
+    state: &mut ReserveState,
+    treasury: &mut TreasuryVault,
+    payment: Coin<SUI>,
+    rate_msui_per_sui: u64,
+    ctx: &mut TxContext,
+): Coin<MSUI> {
+    let payment_mist = coin::value(&payment);
+    assert!(payment_mist >= state.min_mint_mist, E_MINT_TOO_SMALL);
+    assert!(rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
+
+    let minted_base_units = calculate_mint_base_units(payment_mist, rate_msui_per_sui);
     assert!(minted_base_units > 0, E_MINT_TOO_SMALL);
 
     let next_total_minted =
@@ -173,15 +215,8 @@ public fun mint(
     balance::join(&mut treasury.balance, coin::into_balance(payment));
     treasury.total_sui_received_mist = (next_total_received as u64);
     state.total_minted_base_units = (next_total_minted as u64);
-    state.active_window_minted_mist = (next_window_minted as u64);
 
-    let minted = coin::mint(&mut state.treasury_cap, minted_base_units, ctx);
-    event::emit(MintEvent {
-        minter: ctx.sender(),
-        sui_received_mist: payment_mist,
-        msui_minted_base_units: minted_base_units,
-    });
-    transfer::public_transfer(minted, ctx.sender())
+    coin::mint(&mut state.treasury_cap, minted_base_units, ctx)
 }
 
 fun calculate_mint_base_units(payment_mist: u64, mint_rate_msui_per_sui: u64): u64 {
