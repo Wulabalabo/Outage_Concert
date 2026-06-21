@@ -120,8 +120,7 @@ public fun set_mint_enabled(_: &AdminCap, state: &mut ReserveState, enabled: boo
 }
 
 public fun set_mint_rate(_: &AdminCap, state: &mut ReserveState, mint_rate_msui_per_sui: u64) {
-    state.mint_rate_msui_per_sui = mint_rate_msui_per_sui;
-    state.active_window_rate_msui_per_sui = mint_rate_msui_per_sui
+    state.mint_rate_msui_per_sui = mint_rate_msui_per_sui
 }
 
 public fun set_mint_window(
