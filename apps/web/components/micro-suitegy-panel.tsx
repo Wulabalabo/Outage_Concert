@@ -6,6 +6,10 @@ import { MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID } from "@/lib/polls/config";
 
 type SignalProposalStatus = "signal-only" | "queued" | "executed" | "rejected";
 
+const MINT_PHASE_CLOSED = 0;
+const MINT_PHASE_VOTER_PRIORITY = 1;
+const MINT_PHASE_PUBLIC = 2;
+
 export type MicroSuitegyPanelProps = {
   accountAddress?: string;
   configState: "missing" | "ready";
@@ -13,6 +17,12 @@ export type MicroSuitegyPanelProps = {
   totalMintedText: string;
   walletMsuiText: string;
   mintRateText: string;
+  mintPhase?: number;
+  windowUsageText?: string;
+  hasSftRewardClaim?: boolean;
+  isSftRewardPending?: boolean;
+  hasVoterMintPass?: boolean;
+  voterPassRemainingText?: string;
   isMintEnabled: boolean;
   isMintPending: boolean;
   signalProposals?: Array<{
@@ -24,6 +34,8 @@ export type MicroSuitegyPanelProps = {
   error?: string;
   digest?: string;
   onMint: (suiAmount: string) => void;
+  onVoterMint?: (suiAmount: string) => void;
+  onClaimSftReward?: () => void;
 };
 
 const DEFAULT_SIGNAL_PROPOSALS: NonNullable<MicroSuitegyPanelProps["signalProposals"]> = [
@@ -35,8 +47,11 @@ const DEFAULT_SIGNAL_PROPOSALS: NonNullable<MicroSuitegyPanelProps["signalPropos
 ];
 
 const RISK_LINES = [
+  "SFT burn reward is sponsored by treasury seed funding.",
+  "Voter mint pass cap: 100 SUI.",
   "MSUI is transferable and market-priced.",
   "Mint rate is not NAV.",
+  "MSUI has no phase-one redemption claim.",
   "Treasury value can go down.",
   "2x SUI exposure can lose money quickly and may be liquidated.",
   "Not investment advice.",
@@ -80,6 +95,12 @@ export function MicroSuitegyPanel({
   totalMintedText,
   walletMsuiText,
   mintRateText,
+  mintPhase = MINT_PHASE_CLOSED,
+  windowUsageText,
+  hasSftRewardClaim = false,
+  isSftRewardPending = false,
+  hasVoterMintPass = false,
+  voterPassRemainingText,
   isMintEnabled,
   isMintPending,
   signalProposals,
@@ -87,6 +108,8 @@ export function MicroSuitegyPanel({
   error,
   digest,
   onMint,
+  onVoterMint,
+  onClaimSftReward,
 }: MicroSuitegyPanelProps) {
   const [suiAmount, setSuiAmount] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
@@ -106,10 +129,33 @@ export function MicroSuitegyPanel({
   const rate = useMemo(() => parseMintRate(mintRateText), [mintRateText]);
   const rateIsValid = rate !== null;
   const estimate = amountIsValid && rateIsValid ? formatMsui(parsedAmount * rate) : "-- MSUI";
-  const canEditAmount = configReady && walletConnected && isMintEnabled && !isMintPending;
+  const isClosedPhase = mintPhase === MINT_PHASE_CLOSED;
+  const isVoterPhase = mintPhase === MINT_PHASE_VOTER_PRIORITY;
+  const isPublicPhase = mintPhase === MINT_PHASE_PUBLIC;
+  const canUseVoterMint = isVoterPhase && hasVoterMintPass && Boolean(onVoterMint);
+  const canUsePublicMint = isPublicPhase;
+  const canUsePaidMint = (canUsePublicMint || canUseVoterMint) && isMintEnabled;
+  const canEditAmount = configReady && walletConnected && canUsePaidMint && !isMintPending;
   const mintDisabled = !canEditAmount || !amountIsValid || !rateIsValid;
-  const statusText = !configReady ? "Setup required" : isMintEnabled ? "Mint open" : "Mint paused";
-  const statusTone = !configReady ? "text-[#ffcf70]" : isMintEnabled ? "text-[#8eeeb4]" : "text-[#ffb4ab]";
+  const paidMintButtonLabel = isVoterPhase ? "Mint with voter pass" : "Mint MSUI";
+  const statusText = !configReady
+    ? "Setup required"
+    : isClosedPhase
+      ? "Mint closed"
+      : canUsePaidMint
+        ? "Mint open"
+        : isVoterPhase
+          ? "Voter pass required"
+          : "Mint paused";
+  const statusTone = !configReady
+    ? "text-[#ffcf70]"
+    : canUsePaidMint
+      ? "text-[#8eeeb4]"
+      : "text-[#ffb4ab]";
+  const voterPhaseMessage =
+    configReady && walletConnected && isVoterPhase && !hasVoterMintPass
+      ? "Wallet does not hold a voter mint pass."
+      : undefined;
   const amountValidationMessage =
     canEditAmount && amountIsEmpty
       ? "Enter a SUI amount."
@@ -233,7 +279,11 @@ export function MicroSuitegyPanel({
             onSubmit={(event) => {
               event.preventDefault();
               if (!mintDisabled) {
-                onMint(suiAmount);
+                if (isVoterPhase) {
+                  onVoterMint?.(suiAmount);
+                } else {
+                  onMint(suiAmount);
+                }
               }
             }}
           >
@@ -273,17 +323,39 @@ export function MicroSuitegyPanel({
                 {rateValidationMessage}
               </p>
             ) : null}
+            {voterPhaseMessage ? <p className="mt-2 text-xs leading-5 text-[#ffcf70]">{voterPhaseMessage}</p> : null}
             <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-[#8eeeb4]/20 bg-[#8eeeb4]/8 px-3 py-2">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Estimate</span>
               <span className="text-right font-mono text-sm font-semibold text-[#8eeeb4]">{estimate}</span>
             </div>
+            {windowUsageText ? (
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Window</span>
+                <span className="text-right font-mono text-xs font-semibold text-[#cbd3df]">{windowUsageText}</span>
+              </div>
+            ) : null}
+            {isVoterPhase && voterPassRemainingText ? (
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Pass cap</span>
+                <span className="text-right font-mono text-xs font-semibold text-[#cbd3df]">{voterPassRemainingText}</span>
+              </div>
+            ) : null}
             <button
               className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#14d1ff]/25 bg-[#1a73e8]/90 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:bg-[#1a73e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={mintDisabled}
               type="submit"
             >
               {isMintPending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
-              Mint MSUI
+              {paidMintButtonLabel}
+            </button>
+            <button
+              className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-[#8eeeb4]/25 bg-[#0f5f3e]/80 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:bg-[#0f6d47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8eeeb4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!configReady || !walletConnected || !hasSftRewardClaim || isSftRewardPending}
+              onClick={onClaimSftReward}
+              type="button"
+            >
+              {isSftRewardPending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
+              {isSftRewardPending ? "Claiming SFT reward" : "Claim SFT reward"}
             </button>
             {digest ? <p className="mt-3 break-all font-mono text-xs text-[#adc7ff]">Digest: {digest}</p> : null}
             {error ? (

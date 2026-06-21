@@ -10,9 +10,17 @@ const defaultProps = {
   totalMintedText: "4,200,000 MSUI",
   walletMsuiText: "0 MSUI",
   mintRateText: "1,000 MSUI / SUI",
+  mintPhase: 2,
+  windowUsageText: "0 / 100 SUI used",
+  hasSftRewardClaim: false,
+  isSftRewardPending: false,
+  hasVoterMintPass: false,
+  voterPassRemainingText: "0 SUI remaining",
   isMintEnabled: true,
   isMintPending: false,
   onMint: vi.fn(),
+  onVoterMint: vi.fn(),
+  onClaimSftReward: vi.fn(),
 };
 
 function renderPanel(overrides: Partial<ComponentProps<typeof MicroSuitegyPanel>> = {}) {
@@ -70,9 +78,12 @@ describe("MicroSuitegyPanel", () => {
   it("shows phase-one product, risk, and governance disclaimers without ownership or fiduciary claims", () => {
     renderPanel({ accountAddress: "0xabc" });
 
-    expect(screen.queryByText(/redemption claim/i)).not.toBeInTheDocument();
+    expect(screen.getByText("SFT burn reward is sponsored by treasury seed funding.")).toBeInTheDocument();
+    expect(screen.getByText("Voter mint pass cap: 100 SUI.")).toBeInTheDocument();
+    expect(screen.getByText("MSUI has no phase-one redemption claim.")).toBeInTheDocument();
     expect(screen.getByText("MSUI is transferable and market-priced.")).toBeInTheDocument();
     expect(screen.getByText("Mint rate is not NAV.")).toBeInTheDocument();
+    expect(screen.queryByText(/treasury redemption claim/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/treasury ownership/i)).not.toBeInTheDocument();
     expect(screen.getByText("Treasury value can go down.")).toBeInTheDocument();
     expect(screen.getByText("2x SUI exposure can lose money quickly and may be liquidated.")).toBeInTheDocument();
@@ -85,6 +96,91 @@ describe("MicroSuitegyPanel", () => {
     expect(
       screen.getByText("Future redemption, burn, and 2x policy require governance and additional protocol work."),
     ).toBeInTheDocument();
+  });
+
+  it("shows no enabled paid mint button in the closed phase", () => {
+    const onMint = vi.fn();
+    const onVoterMint = vi.fn();
+    renderPanel({ accountAddress: "0xabc", mintPhase: 0, onMint, onVoterMint } as Partial<
+      ComponentProps<typeof MicroSuitegyPanel>
+    >);
+
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+
+    expect(screen.getByText("Mint closed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mint with voter pass" })).not.toBeInTheDocument();
+    expect(onMint).not.toHaveBeenCalled();
+    expect(onVoterMint).not.toHaveBeenCalled();
+  });
+
+  it("shows the SFT reward claim action for an SFT holder with a burn permit", () => {
+    const onClaimSftReward = vi.fn();
+    renderPanel({
+      accountAddress: "0xabc",
+      hasSftRewardClaim: true,
+      onClaimSftReward,
+    } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+
+    expect(onClaimSftReward).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a voter pass holder mint during the voter priority phase and shows remaining cap", () => {
+    const onVoterMint = vi.fn();
+    const onMint = vi.fn();
+    renderPanel({
+      accountAddress: "0xabc",
+      mintPhase: 1,
+      hasVoterMintPass: true,
+      voterPassRemainingText: "75 SUI remaining",
+      onMint,
+      onVoterMint,
+    } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
+
+    expect(screen.getByText("75 SUI remaining")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+
+    expect(onVoterMint).toHaveBeenCalledWith("2");
+    expect(onMint).not.toHaveBeenCalled();
+  });
+
+  it("shows public mint and active window usage during the public phase", () => {
+    const onMint = vi.fn();
+    renderPanel({
+      accountAddress: "0xabc",
+      mintPhase: 2,
+      windowUsageText: "12.5 / 100 SUI used",
+      onMint,
+    } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
+
+    expect(screen.getByText("12.5 / 100 SUI used")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
+
+    expect(onMint).toHaveBeenCalledWith("1");
+  });
+
+  it("blocks a public wallet without a voter pass during the voter priority phase", () => {
+    const onMint = vi.fn();
+    const onVoterMint = vi.fn();
+    renderPanel({
+      accountAddress: "0xabc",
+      mintPhase: 1,
+      hasVoterMintPass: false,
+      onMint,
+      onVoterMint,
+    } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
+
+    expect(screen.getByText("Wallet does not hold a voter mint pass.")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI amount")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mint with voter pass" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+
+    expect(onMint).not.toHaveBeenCalled();
+    expect(onVoterMint).not.toHaveBeenCalled();
   });
 
   it("renders initial signal-only governance proposals without automatic execution language", () => {

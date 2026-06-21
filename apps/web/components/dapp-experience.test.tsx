@@ -35,6 +35,11 @@ const mockMicroSuitegyConfig = vi.hoisted(() => ({
     ],
   } as import("@/lib/sui/micro-suitegy-config").MicroSuitegyConfig,
 }));
+const mockMicroSuitegyTransactions = vi.hoisted(() => ({
+  buildMsuiMintTransaction: vi.fn(),
+  buildMintWithVoterPassTransaction: vi.fn(),
+  buildBurnSftForMsuiTransaction: vi.fn(),
+}));
 
 vi.mock("@mysten/dapp-kit-react", () => ({
   useCurrentAccount: () => mockCurrentAccount.value,
@@ -61,6 +66,8 @@ vi.mock("@/lib/sui/micro-suitegy-config", () => ({
     return mockMicroSuitegyConfig.value;
   },
 }));
+
+vi.mock("@/lib/sui/micro-suitegy-transactions", () => mockMicroSuitegyTransactions);
 
 vi.mock("@/components/chapter-page-header", () => ({
   ChapterPageHeader: ({
@@ -94,6 +101,12 @@ beforeEach(() => {
     Transaction: { digest: "defaultDigest", status: { success: true } },
   });
   mockDAppKit.signPersonalMessage.mockReset();
+  mockMicroSuitegyTransactions.buildMsuiMintTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildMsuiMintTransaction.mockReturnValue({ kind: "public-msui-mint" });
+  mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction.mockReturnValue({ kind: "voter-pass-msui-mint" });
+  mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction.mockReturnValue({ kind: "sft-reward-claim" });
   mockDappConfig.value = {
     isConfigured: false,
     network: "testnet",
@@ -167,14 +180,24 @@ function reserveStateResponse(overrides: Record<string, unknown> = {}) {
         type: "0xmsuipackage::msui::ReserveState",
         fields: {
           mint_enabled: true,
+          mint_phase: "2",
           mint_rate_msui_per_sui: "1500",
           min_mint_mist: "1000000000",
+          active_window_rate_msui_per_sui: "1500",
+          active_window_cap_mist: "100000000000",
+          active_window_minted_mist: "12500000000",
           max_supply_base_units: "21000000000000000000",
           total_minted_base_units: "2500000000",
           total_burned_for_signal_base_units: "0",
           redeem_status: "0",
           risk_sleeve_status: "0",
           governance_mode: "0",
+          sft_reward_enabled: true,
+          sft_reward_sui_equivalent_mist: "1000000000",
+          sft_reward_rate_msui_per_sui: "1500",
+          sft_reward_sponsored_mist: "100000000000",
+          sft_reward_claimed_count: "0",
+          sft_reward_max_claim_count: "100",
           ...overrides,
         },
       },
@@ -214,14 +237,96 @@ function msuiCoinResponse(balance = "7000000000") {
   };
 }
 
-function mockLiveMsuiReads() {
+function voterMintPassResponse(overrides: Record<string, unknown> = {}) {
+  return {
+    data: {
+      objectId: "0xvoterpass",
+      content: {
+        dataType: "moveObject",
+        type: "0xmsuipackage::msui::VoterMintPass",
+        fields: {
+          owner: "0x123",
+          cap_mist: "100000000000",
+          used_mist: "25000000000",
+          ...overrides,
+        },
+      },
+    },
+  };
+}
+
+function outageSftResponse() {
+  return {
+    data: {
+      objectId: "0xsft",
+      content: {
+        dataType: "moveObject",
+        fields: {
+          name: "Outage SFT",
+          description: "Outage holder pass",
+          image_url: "ipfs://sft",
+          serial: "42",
+        },
+      },
+    },
+  };
+}
+
+function burnPermitResponse() {
+  return {
+    data: {
+      objectId: "0xburnpermit",
+      content: {
+        dataType: "moveObject",
+        fields: {
+          sft_id: "0xsft",
+          owner: "0x123",
+        },
+      },
+    },
+  };
+}
+
+function mockLiveMsuiReads({
+  reserveOverrides = {},
+  voterPassObjects = [],
+  outageObjects = [],
+  burnPermitObjects = [],
+}: {
+  reserveOverrides?: Record<string, unknown>;
+  voterPassObjects?: unknown[];
+  outageObjects?: unknown[];
+  burnPermitObjects?: unknown[];
+} = {}) {
   mockSuiClient.getObject.mockImplementation(({ objectId }: { objectId: string }) => {
     if (objectId === "0xreserve") {
-      return Promise.resolve(reserveStateResponse());
+      return Promise.resolve(reserveStateResponse(reserveOverrides));
     }
 
     if (objectId === "0xvault") {
       return Promise.resolve(treasuryVaultResponse());
+    }
+
+    if (objectId === "0xmintconfig") {
+      return Promise.resolve({
+        data: {
+          objectId: "0xmintconfig",
+          content: {
+            dataType: "moveObject",
+            fields: {
+              name: "Outage Concert",
+              description: "Chapter 1",
+              mint_enabled: true,
+              mint_count: 1,
+              max_mint_count: 100,
+            },
+          },
+        },
+      });
+    }
+
+    if (objectId === "0xadmincap") {
+      return Promise.resolve({ data: { objectId: "0xadmincap", owner: { AddressOwner: "0xadmin" } } });
     }
 
     return Promise.resolve({ data: null });
@@ -229,6 +334,18 @@ function mockLiveMsuiReads() {
   mockSuiClient.listOwnedObjects.mockImplementation(({ type }: { type?: string }) => {
     if (type === "0x2::coin::Coin<0xmsuipackage::msui::MSUI>") {
       return Promise.resolve({ objects: [msuiCoinResponse()] });
+    }
+
+    if (type === "0xmsuipackage::msui::VoterMintPass") {
+      return Promise.resolve({ objects: voterPassObjects });
+    }
+
+    if (type === "0xoutagepackage::outage_chronicles::OutageSft") {
+      return Promise.resolve({ objects: outageObjects });
+    }
+
+    if (type === "0xoutagepackage::outage_chronicles::BurnPermit") {
+      return Promise.resolve({ objects: burnPermitObjects });
     }
 
     return Promise.resolve({ objects: [] });
@@ -400,6 +517,7 @@ describe("DappExperience", () => {
     expect(within(metrics).getByText("2.5 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("7 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("1,500 MSUI / SUI")).toBeInTheDocument();
+    expect(screen.getByText("12.5 / 100 SUI used")).toBeInTheDocument();
     expect(screen.getByText("Mint open")).toBeInTheDocument();
     expect(screen.getByLabelText("SUI amount")).toBeEnabled();
 
@@ -407,7 +525,7 @@ describe("DappExperience", () => {
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeEnabled();
   });
 
-  it("executes an MSUI mint transaction and refreshes only Micro SUItegy state on success", async () => {
+  it("executes a public MSUI mint transaction in public phase and refreshes only Micro SUItegy state on success", async () => {
     configureOutageSft();
     configureMicroSuitegy();
     mockCurrentAccount.value = { address: "0x123" };
@@ -431,6 +549,14 @@ describe("DappExperience", () => {
 
     await screen.findByText("Digest: defaultDigest");
     expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1);
+    expect(mockMicroSuitegyTransactions.buildMsuiMintTransaction).toHaveBeenCalledWith({
+      packageId: "0xmsuipackage",
+      reserveStateId: "0xreserve",
+      treasuryVaultId: "0xvault",
+      amountMist: "1250000000",
+    });
+    expect(mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction).not.toHaveBeenCalled();
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledWith({ transaction: { kind: "public-msui-mint" } });
     expect(mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xreserve")).toHaveLength(2);
     expect(mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xvault")).toHaveLength(2);
     expect(
@@ -439,6 +565,97 @@ describe("DappExperience", () => {
     expect(
       mockSuiClient.listOwnedObjects.mock.calls.filter(([call]) => call.type === "0x2::kiosk::Kiosk" || call.type?.includes("outage")),
     ).toHaveLength(outageOwnedCallsBeforeMint);
+  });
+
+  it("loads a voter mint pass and executes voter pass mint during voter priority phase", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({
+      reserveOverrides: { mint_phase: "1" },
+      voterPassObjects: [voterMintPassResponse()],
+    });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    expect(await screen.findByText("75 SUI remaining")).toBeInTheDocument();
+    expect(
+      mockSuiClient.listOwnedObjects.mock.calls.some(([call]) => call.type === "0xmsuipackage::msui::VoterMintPass"),
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+
+    await screen.findByText("Digest: defaultDigest");
+    expect(mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction).toHaveBeenCalledWith({
+      packageId: "0xmsuipackage",
+      reserveStateId: "0xreserve",
+      treasuryVaultId: "0xvault",
+      voterMintPassId: "0xvoterpass",
+      amountMist: "2000000000",
+    });
+    expect(mockMicroSuitegyTransactions.buildMsuiMintTransaction).not.toHaveBeenCalled();
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledWith({ transaction: { kind: "voter-pass-msui-mint" } });
+  });
+
+  it("does not sign a voter priority mint when the wallet has no voter pass", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({ reserveOverrides: { mint_phase: "1" } });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    expect(await screen.findByText("Wallet does not hold a voter mint pass.")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI amount")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+
+    await waitFor(() => {
+      expect(mockDAppKit.signAndExecuteTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  it("claims an SFT reward through burn_sft_for_msui when MSUI and Outage config are available", async () => {
+    configureOutageSft();
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({
+      outageObjects: [outageSftResponse()],
+      burnPermitObjects: [burnPermitResponse()],
+    });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByText("1,500 MSUI / SUI");
+    const reserveReadsBeforeClaim = mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xreserve").length;
+    const outageReadsBeforeClaim = mockSuiClient.getObject.mock.calls.filter(
+      ([call]) => call.objectId === "0xmintconfig" || call.objectId === "0xadmincap",
+    ).length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+
+    await screen.findByText("Digest: defaultDigest");
+    expect(mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction).toHaveBeenCalledWith({
+      packageId: "0xmsuipackage",
+      reserveStateId: "0xreserve",
+      sftId: "0xsft",
+      burnPermitId: "0xburnpermit",
+    });
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledWith({ transaction: { kind: "sft-reward-claim" } });
+    expect(mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xreserve").length).toBeGreaterThan(
+      reserveReadsBeforeClaim,
+    );
+    expect(
+      mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xmintconfig" || call.objectId === "0xadmincap").length,
+    ).toBeGreaterThan(outageReadsBeforeClaim);
   });
 
   it("sums wallet MSUI balance across all owned coin pages", async () => {
