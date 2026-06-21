@@ -127,6 +127,22 @@ describe("MicroSuitegyPanel", () => {
     expect(onClaimSftReward).toHaveBeenCalledTimes(1);
   });
 
+  it("disables SFT reward claim while any MSUI action is pending", () => {
+    const onClaimSftReward = vi.fn();
+    renderPanel({
+      accountAddress: "0xabc",
+      hasSftRewardClaim: true,
+      isMintPending: true,
+      isSftRewardPending: false,
+      onClaimSftReward,
+    } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+
+    expect(screen.getByRole("button", { name: "Claim SFT reward" })).toBeDisabled();
+    expect(onClaimSftReward).not.toHaveBeenCalled();
+  });
+
   it("lets a voter pass holder mint during the voter priority phase and shows remaining cap", () => {
     const onVoterMint = vi.fn();
     const onMint = vi.fn();

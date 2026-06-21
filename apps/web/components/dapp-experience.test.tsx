@@ -287,6 +287,15 @@ function burnPermitResponse() {
   };
 }
 
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+
+  return { promise, resolve };
+}
+
 function mockLiveMsuiReads({
   reserveOverrides = {},
   voterPassObjects = [],
@@ -656,6 +665,40 @@ describe("DappExperience", () => {
     expect(
       mockSuiClient.getObject.mock.calls.filter(([call]) => call.objectId === "0xmintconfig" || call.objectId === "0xadmincap").length,
     ).toBeGreaterThan(outageReadsBeforeClaim);
+  });
+
+  it("does not start SFT reward signing while a public MSUI mint is pending", async () => {
+    configureOutageSft();
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({
+      outageObjects: [outageSftResponse()],
+      burnPermitObjects: [burnPermitResponse()],
+    });
+    const pendingMint = createDeferred<unknown>();
+    mockDAppKit.signAndExecuteTransaction.mockReturnValueOnce(pendingMint.promise);
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByText("1,500 MSUI / SUI");
+    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
+
+    await waitFor(() => expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "Claim SFT reward" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1);
+    expect(mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction).not.toHaveBeenCalled();
+
+    pendingMint.resolve({
+      $kind: "Transaction",
+      Transaction: { digest: "pendingMintDigest", status: { success: true } },
+    });
+    await screen.findByText("Digest: pendingMintDigest");
   });
 
   it("sums wallet MSUI balance across all owned coin pages", async () => {

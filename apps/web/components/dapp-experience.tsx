@@ -488,7 +488,7 @@ function DappSurface() {
 
   const handleMsuiMint = useCallback(
     async (suiAmount: string) => {
-      if (!msuiDeployment || msuiReserve?.mintPhase !== MINT_PHASE_PUBLIC) {
+      if (msuiPendingAction || !msuiDeployment || msuiReserve?.mintPhase !== MINT_PHASE_PUBLIC) {
         return;
       }
 
@@ -521,12 +521,12 @@ function DappSurface() {
         setMsuiPendingAction(null);
       }
     },
-    [dAppKit, msuiDeployment, msuiReserve?.mintPhase, refreshMsui],
+    [dAppKit, msuiDeployment, msuiPendingAction, msuiReserve?.mintPhase, refreshMsui],
   );
 
   const handleVoterPassMint = useCallback(
     async (suiAmount: string) => {
-      if (!msuiDeployment || msuiReserve?.mintPhase !== MINT_PHASE_VOTER_PRIORITY || !ownedVoterMintPass) {
+      if (msuiPendingAction || !msuiDeployment || msuiReserve?.mintPhase !== MINT_PHASE_VOTER_PRIORITY || !ownedVoterMintPass) {
         return;
       }
 
@@ -560,11 +560,11 @@ function DappSurface() {
         setMsuiPendingAction(null);
       }
     },
-    [dAppKit, msuiDeployment, msuiReserve?.mintPhase, ownedVoterMintPass, refreshMsui],
+    [dAppKit, msuiDeployment, msuiPendingAction, msuiReserve?.mintPhase, ownedVoterMintPass, refreshMsui],
   );
 
   const handleClaimSftReward = useCallback(async () => {
-    if (!deployment || !msuiDeployment || !msuiReserve?.sftRewardEnabled || !ownedSft || !ownedBurnPermit) {
+    if (msuiPendingAction || !deployment || !msuiDeployment || !msuiReserve?.sftRewardEnabled || !ownedSft || !ownedBurnPermit) {
       return;
     }
 
@@ -596,7 +596,17 @@ function DappSurface() {
     } finally {
       setMsuiPendingAction(null);
     }
-  }, [dAppKit, deployment, msuiDeployment, msuiReserve?.sftRewardEnabled, ownedBurnPermit, ownedSft, refresh, refreshMsui]);
+  }, [
+    dAppKit,
+    deployment,
+    msuiDeployment,
+    msuiPendingAction,
+    msuiReserve?.sftRewardEnabled,
+    ownedBurnPermit,
+    ownedSft,
+    refresh,
+    refreshMsui,
+  ]);
 
   const handleBurnWithPermit = useCallback(async () => {
     if (!deployment || !ownedSft || !ownedBurnPermit) {

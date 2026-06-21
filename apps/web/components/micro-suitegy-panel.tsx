@@ -350,7 +350,7 @@ export function MicroSuitegyPanel({
             </button>
             <button
               className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-[#8eeeb4]/25 bg-[#0f5f3e]/80 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:bg-[#0f6d47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8eeeb4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d] disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!configReady || !walletConnected || !hasSftRewardClaim || isSftRewardPending}
+              disabled={!configReady || !walletConnected || !hasSftRewardClaim || isMintPending || isSftRewardPending}
               onClick={onClaimSftReward}
               type="button"
             >
