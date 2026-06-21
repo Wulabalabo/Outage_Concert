@@ -221,6 +221,7 @@ fun set_mint_window_resets_active_window_minted_mist() {
     assert!(msui::active_window_minted_mist(&reserve) == 0, 1);
     assert!(msui::active_window_rate_msui_per_sui(&reserve) == UPDATED_MINT_RATE_MSUI_PER_SUI, 2);
     assert!(msui::active_window_cap_mist(&reserve) == ONE_SUI_MIST, 3);
+    assert!(msui::mint_rate_msui_per_sui(&reserve) == DEFAULT_MINT_RATE_MSUI_PER_SUI, 4);
 
     ts::return_shared(reserve);
     ts::return_shared(treasury);

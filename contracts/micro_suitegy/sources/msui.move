@@ -133,7 +133,6 @@ public fun set_mint_window(
     assert!(phase <= PHASE_PUBLIC, E_WRONG_MINT_PHASE);
     assert!(rate_msui_per_sui > 0, E_MINT_TOO_SMALL);
     state.mint_phase = phase;
-    state.mint_rate_msui_per_sui = rate_msui_per_sui;
     state.active_window_rate_msui_per_sui = rate_msui_per_sui;
     state.active_window_cap_mist = cap_mist;
     state.active_window_minted_mist = 0;
