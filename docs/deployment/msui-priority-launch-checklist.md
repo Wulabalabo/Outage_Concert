@@ -65,6 +65,15 @@ Reminder: the sponsored reward framing is 100 MSUI SFT for eligible SFT holders.
   - `<digest>`
 - [ ] Testnet verification notes: `<notes>`
 
+## Local Verification
+
+- [x] `bun run move:msui:test` passed on 2026-06-22: 29 tests passed.
+- [x] `bun run web:test` passed on 2026-06-22: 27 files and 368 tests passed.
+- [x] `bun run web:typecheck` passed on 2026-06-22.
+- [x] `bun run web:build` passed on 2026-06-22 with repo-local `XDG_CONFIG_HOME`.
+- [ ] `bun run web:cf:build` must be rerun on WSL or Linux before mainnet deployment.
+  - Windows/OpenNext local result on 2026-06-22: OpenNext built the Next.js app, then failed bundling the server function because esbuild could not read `.open-next/server-functions/default/node_modules/.bun/next@16.2.6+d0e719b86e9808b5/node_modules/react`, `react-dom`, and `styled-jsx` (`Access is denied`) and then could not resolve `styled-jsx`.
+
 ## Mainnet Launch Records
 
 - [ ] Final mainnet package ID: `<package id>`
