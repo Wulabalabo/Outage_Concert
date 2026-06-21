@@ -7,6 +7,8 @@
     "build": "next build --webpack",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "msui:voters:export": "bun scripts/export-msui-voter-snapshot.ts",
+    "msui:voters:validate": "bun scripts/validate-msui-voter-snapshot.ts",
     "cf:build": "opennextjs-cloudflare build && bun lib/build/patch-open-next-middleware-manifest.ts",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy",
