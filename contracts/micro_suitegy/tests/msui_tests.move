@@ -2,6 +2,13 @@
 module micro_suitegy::msui_tests;
 
 use micro_suitegy::msui::{Self, AdminCap, MSUI, ReserveState, TreasuryVault};
+use outage_chronicles::outage_chronicles::{
+    Self as outage,
+    AdminCap as OutageAdminCap,
+    BurnPermit,
+    MintConfig,
+    OutageSft,
+};
 use sui::coin::{Self, Coin};
 use sui::event;
 use sui::sui::SUI;
@@ -19,7 +26,11 @@ const ONE_SUI_MIST: u64 = 1_000_000_000;
 const SIX_TENTHS_SUI_MIST: u64 = 600_000_000;
 const HALF_SUI_MIST: u64 = 500_000_000;
 const TWO_SUI_MIST: u64 = 2_000_000_000;
+const FIFTY_SUI_MIST: u64 = 50_000_000_000;
 const ONE_SUI_MSUI_BASE_UNITS: u64 = 1_000_000_000_000;
+const SFT_REWARD_SUI_EQUIVALENT_MIST: u64 = 100_000_000;
+const SFT_REWARD_MAX_CLAIMS_FOR_50_SUI: u64 = 500;
+const ONE_SFT_REWARD_MSUI_BASE_UNITS: u64 = 100_000_000_000;
 const MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI: u64 = 1_000_000_000;
 const E_TEST_UNEXPECTED_SUCCESS: u64 = 99;
 
@@ -64,6 +75,17 @@ fun init_creates_reserve_and_treasury_with_default_values() {
     assert!(msui::treasury_total_sui_withdrawn_mist(&treasury) == 0, 15);
     assert!(msui::treasury_reserved_sui_mist(&treasury) == 0, 16);
     assert!(msui::treasury_deployed_sui_mist(&treasury) == 0, 17);
+    assert!(!msui::sft_reward_enabled(&reserve), 18);
+    assert!(msui::sft_reward_sui_equivalent_mist(&reserve) == SFT_REWARD_SUI_EQUIVALENT_MIST, 19);
+    assert!(
+        msui::sft_reward_rate_msui_per_sui(&reserve) == DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        20,
+    );
+    assert!(msui::sft_reward_sponsored_mist(&reserve) == 0, 21);
+    assert!(msui::sft_reward_claimed_count(&reserve) == 0, 22);
+    assert!(msui::sft_reward_max_claim_count(&reserve) == 0, 23);
+    assert!(msui::sft_reward_remaining_claim_count(&reserve) == 0, 24);
+    assert!(msui::sft_reward_minted_base_units(&reserve) == 0, 25);
 
     ts::return_shared(reserve);
     ts::return_shared(treasury);
@@ -386,6 +408,284 @@ fun set_mint_rate_does_not_change_active_window_terms() {
     scenario.return_to_sender(cap);
     ts::return_shared(reserve);
     ts::return_shared(treasury);
+    scenario.end();
+}
+
+#[test]
+fun admin_funds_sft_reward_pool_without_minting_sponsor_msui() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+
+    msui::fund_sft_reward_pool(&cap, &mut reserve, &mut treasury, payment);
+
+    assert!(msui::treasury_balance_mist(&treasury) == FIFTY_SUI_MIST, 0);
+    assert!(msui::treasury_total_sui_received_mist(&treasury) == FIFTY_SUI_MIST, 1);
+    assert!(msui::sft_reward_sponsored_mist(&reserve) == FIFTY_SUI_MIST, 2);
+    assert!(
+        msui::sft_reward_max_claim_count(&reserve) == SFT_REWARD_MAX_CLAIMS_FOR_50_SUI,
+        3,
+    );
+    assert!(
+        msui::sft_reward_remaining_claim_count(&reserve) == SFT_REWARD_MAX_CLAIMS_FOR_50_SUI,
+        4,
+    );
+    assert!(msui::sft_reward_claimed_count(&reserve) == 0, 5);
+    assert!(msui::sft_reward_minted_base_units(&reserve) == 0, 6);
+    assert!(msui::total_minted_base_units(&reserve) == 0, 7);
+    assert!(!scenario.has_most_recent_for_sender<Coin<MSUI>>(), 8);
+
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(cap);
+    scenario.end();
+}
+
+#[test]
+fun burn_sft_for_msui_mints_locked_reward_and_updates_capacity() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+    msui::fund_sft_reward_pool(&msui_cap, &mut reserve, &mut treasury, payment);
+    msui::set_sft_reward_enabled(&msui_cap, &mut reserve, true);
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"reward.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let sft: OutageSft = scenario.take_from_sender();
+    let sft_id = object::id(&sft);
+    scenario.return_to_sender(sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let sft: OutageSft = scenario.take_from_sender();
+    let permit: BurnPermit = scenario.take_from_sender();
+
+    msui::burn_sft_for_msui(&mut reserve, sft, permit, scenario.ctx());
+
+    assert!(msui::sft_reward_claimed_count(&reserve) == 1, 0);
+    assert!(
+        msui::sft_reward_max_claim_count(&reserve) == SFT_REWARD_MAX_CLAIMS_FOR_50_SUI,
+        1,
+    );
+    assert!(msui::sft_reward_remaining_claim_count(&reserve) == 499, 2);
+    assert!(msui::sft_reward_minted_base_units(&reserve) == ONE_SFT_REWARD_MSUI_BASE_UNITS, 3);
+    assert!(msui::total_minted_base_units(&reserve) == ONE_SFT_REWARD_MSUI_BASE_UNITS, 4);
+    assert!(!scenario.has_most_recent_for_sender<OutageSft>(), 5);
+    assert!(!scenario.has_most_recent_for_sender<BurnPermit>(), 6);
+    assert!(event::num_events() == 1, 7);
+    let claim_event = event::events_by_type<msui::SftRewardClaimEvent>()[0];
+    assert!(msui::sft_reward_claim_event_claimant(&claim_event) == USER, 8);
+    assert!(
+        msui::sft_reward_claim_event_reward_base_units(&claim_event) ==
+            ONE_SFT_REWARD_MSUI_BASE_UNITS,
+        9,
+    );
+    assert!(msui::sft_reward_claim_event_claimed_count(&claim_event) == 1, 10);
+    assert!(
+        msui::sft_reward_claim_event_max_claim_count(&claim_event) ==
+            SFT_REWARD_MAX_CLAIMS_FOR_50_SUI,
+        11,
+    );
+    assert!(msui::sft_reward_claim_event_burned_sft_id(&claim_event) == sft_id, 12);
+    ts::return_shared(reserve);
+
+    scenario.next_tx(USER);
+    let reward: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&reward) == ONE_SFT_REWARD_MSUI_BASE_UNITS, 13);
+    scenario.return_to_sender(reward);
+
+    scenario.end();
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_SFT_REWARD_DISABLED)]
+fun burn_sft_for_msui_aborts_when_reward_disabled() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+    msui::fund_sft_reward_pool(&msui_cap, &mut reserve, &mut treasury, payment);
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"disabled.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let sft: OutageSft = scenario.take_from_sender();
+    let sft_id = object::id(&sft);
+    scenario.return_to_sender(sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let sft: OutageSft = scenario.take_from_sender();
+    let permit: BurnPermit = scenario.take_from_sender();
+
+    msui::burn_sft_for_msui(&mut reserve, sft, permit, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = msui::E_SFT_REWARD_POOL_EXHAUSTED)]
+fun burn_sft_for_msui_aborts_when_pool_exhausted() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    msui::set_sft_reward_enabled(&msui_cap, &mut reserve, true);
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(config);
+    let treasury: TreasuryVault = scenario.take_shared();
+    ts::return_shared(treasury);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"exhausted.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let sft: OutageSft = scenario.take_from_sender();
+    let sft_id = object::id(&sft);
+    scenario.return_to_sender(sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let sft: OutageSft = scenario.take_from_sender();
+    let permit: BurnPermit = scenario.take_from_sender();
+
+    msui::burn_sft_for_msui(&mut reserve, sft, permit, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+fun burn_sft_reward_amount_ignores_paid_mint_rate_changes() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+    msui::fund_sft_reward_pool(&msui_cap, &mut reserve, &mut treasury, payment);
+    msui::set_sft_reward_enabled(&msui_cap, &mut reserve, true);
+    msui::set_mint_rate(&msui_cap, &mut reserve, UPDATED_MINT_RATE_MSUI_PER_SUI);
+    msui::set_mint_window(
+        &msui_cap,
+        &mut reserve,
+        msui::phase_public(),
+        UPDATED_MINT_RATE_MSUI_PER_SUI,
+        FIFTY_SUI_MIST,
+    );
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"locked-rate.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let sft: OutageSft = scenario.take_from_sender();
+    let sft_id = object::id(&sft);
+    scenario.return_to_sender(sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let sft: OutageSft = scenario.take_from_sender();
+    let permit: BurnPermit = scenario.take_from_sender();
+
+    msui::burn_sft_for_msui(&mut reserve, sft, permit, scenario.ctx());
+
+    assert!(msui::mint_rate_msui_per_sui(&reserve) == UPDATED_MINT_RATE_MSUI_PER_SUI, 0);
+    assert!(msui::active_window_rate_msui_per_sui(&reserve) == UPDATED_MINT_RATE_MSUI_PER_SUI, 1);
+    assert!(msui::sft_reward_rate_msui_per_sui(&reserve) == DEFAULT_MINT_RATE_MSUI_PER_SUI, 2);
+    assert!(msui::sft_reward_minted_base_units(&reserve) == ONE_SFT_REWARD_MSUI_BASE_UNITS, 3);
+    ts::return_shared(reserve);
+
+    scenario.next_tx(USER);
+    let reward: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&reward) == ONE_SFT_REWARD_MSUI_BASE_UNITS, 4);
+    scenario.return_to_sender(reward);
+
     scenario.end();
 }
 

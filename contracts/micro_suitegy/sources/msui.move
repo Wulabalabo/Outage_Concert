@@ -1,5 +1,6 @@
 module micro_suitegy::msui;
 
+use outage_chronicles::outage_chronicles::{Self as outage, BurnPermit, OutageSft};
 use sui::balance::{Self, Balance};
 use sui::coin::{Self, Coin, TreasuryCap};
 use sui::event;
@@ -12,6 +13,9 @@ const E_MAX_SUPPLY_EXCEEDED: u64 = 2;
 const E_MINT_OVERFLOW: u64 = 3;
 const E_WRONG_MINT_PHASE: u64 = 4;
 const E_WINDOW_CAP_EXCEEDED: u64 = 5;
+const E_SFT_REWARD_DISABLED: u64 = 6;
+const E_SFT_REWARD_POOL_EXHAUSTED: u64 = 7;
+const E_SFT_REWARD_OVERFLOW: u64 = 8;
 
 const U64_MAX: u128 = 18_446_744_073_709_551_615;
 const U128_MAX: u128 = 340_282_366_920_938_463_463_374_607_431_768_211_455;
@@ -20,6 +24,7 @@ const MSUI_BASE_UNITS_PER_MSUI: u128 = 1_000_000_000;
 const DEFAULT_MINT_RATE_MSUI_PER_SUI: u64 = 1_000;
 const DEFAULT_MIN_MINT_MIST: u64 = 100_000_000;
 const DEFAULT_MAX_SUPPLY_BASE_UNITS: u64 = 1_000_000_000_000_000_000;
+const DEFAULT_SFT_REWARD_SUI_EQUIVALENT_MIST: u64 = 100_000_000;
 const STATUS_DISABLED: u8 = 0;
 const GOVERNANCE_MODE_SIGNAL_ONLY: u8 = 0;
 const PHASE_CLOSED: u8 = 0;
@@ -41,6 +46,13 @@ public struct ReserveState has key {
     active_window_rate_msui_per_sui: u64,
     active_window_cap_mist: u64,
     active_window_minted_mist: u64,
+    sft_reward_enabled: bool,
+    sft_reward_sui_equivalent_mist: u64,
+    sft_reward_rate_msui_per_sui: u64,
+    sft_reward_sponsored_mist: u64,
+    sft_reward_claimed_count: u64,
+    sft_reward_max_claim_count: u64,
+    sft_reward_minted_base_units: u64,
     min_mint_mist: u64,
     max_supply_base_units: u64,
     total_minted_base_units: u64,
@@ -72,6 +84,14 @@ public struct FounderSeedMintEvent has copy, drop {
     msui_minted_base_units: u64,
 }
 
+public struct SftRewardClaimEvent has copy, drop {
+    claimant: address,
+    burned_sft_id: ID,
+    reward_base_units: u64,
+    claimed_count: u64,
+    max_claim_count: u64,
+}
+
 #[test_only]
 public fun founder_seed_mint_event_admin(event: &FounderSeedMintEvent): address {
     event.admin
@@ -90,6 +110,31 @@ public fun founder_seed_mint_event_sui_received_mist(event: &FounderSeedMintEven
 #[test_only]
 public fun founder_seed_mint_event_msui_minted_base_units(event: &FounderSeedMintEvent): u64 {
     event.msui_minted_base_units
+}
+
+#[test_only]
+public fun sft_reward_claim_event_claimant(event: &SftRewardClaimEvent): address {
+    event.claimant
+}
+
+#[test_only]
+public fun sft_reward_claim_event_burned_sft_id(event: &SftRewardClaimEvent): ID {
+    event.burned_sft_id
+}
+
+#[test_only]
+public fun sft_reward_claim_event_reward_base_units(event: &SftRewardClaimEvent): u64 {
+    event.reward_base_units
+}
+
+#[test_only]
+public fun sft_reward_claim_event_claimed_count(event: &SftRewardClaimEvent): u64 {
+    event.claimed_count
+}
+
+#[test_only]
+public fun sft_reward_claim_event_max_claim_count(event: &SftRewardClaimEvent): u64 {
+    event.max_claim_count
 }
 
 fun init(witness: MSUI, ctx: &mut TxContext) {
@@ -124,6 +169,13 @@ fun create_initial_state(witness: MSUI, ctx: &mut TxContext) {
         active_window_rate_msui_per_sui: DEFAULT_MINT_RATE_MSUI_PER_SUI,
         active_window_cap_mist: 0,
         active_window_minted_mist: 0,
+        sft_reward_enabled: false,
+        sft_reward_sui_equivalent_mist: DEFAULT_SFT_REWARD_SUI_EQUIVALENT_MIST,
+        sft_reward_rate_msui_per_sui: DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        sft_reward_sponsored_mist: 0,
+        sft_reward_claimed_count: 0,
+        sft_reward_max_claim_count: 0,
+        sft_reward_minted_base_units: 0,
         min_mint_mist: DEFAULT_MIN_MINT_MIST,
         max_supply_base_units: DEFAULT_MAX_SUPPLY_BASE_UNITS,
         total_minted_base_units: 0,
@@ -144,6 +196,10 @@ fun create_initial_state(witness: MSUI, ctx: &mut TxContext) {
 
 public fun set_mint_enabled(_: &AdminCap, state: &mut ReserveState, enabled: bool) {
     state.mint_enabled = enabled
+}
+
+public fun set_sft_reward_enabled(_: &AdminCap, state: &mut ReserveState, enabled: bool) {
+    state.sft_reward_enabled = enabled
 }
 
 public fun set_mint_rate(_: &AdminCap, state: &mut ReserveState, mint_rate_msui_per_sui: u64) {
@@ -224,6 +280,73 @@ public fun admin_seed_mint(
     transfer::public_transfer(minted, recipient)
 }
 
+public fun fund_sft_reward_pool(
+    _: &AdminCap,
+    state: &mut ReserveState,
+    treasury: &mut TreasuryVault,
+    payment: Coin<SUI>,
+) {
+    let payment_mist = coin::value(&payment);
+    assert!(state.sft_reward_sui_equivalent_mist > 0, E_SFT_REWARD_OVERFLOW);
+
+    let added_claim_count = payment_mist / state.sft_reward_sui_equivalent_mist;
+    let next_sponsored_mist =
+        (state.sft_reward_sponsored_mist as u128) + (payment_mist as u128);
+    assert!(next_sponsored_mist <= U64_MAX, E_SFT_REWARD_OVERFLOW);
+    let next_max_claim_count =
+        (state.sft_reward_max_claim_count as u128) + (added_claim_count as u128);
+    assert!(next_max_claim_count <= U64_MAX, E_SFT_REWARD_OVERFLOW);
+    let next_total_received =
+        (treasury.total_sui_received_mist as u128) + (payment_mist as u128);
+    assert!(next_total_received <= U64_MAX, E_SFT_REWARD_OVERFLOW);
+
+    balance::join(&mut treasury.balance, coin::into_balance(payment));
+    treasury.total_sui_received_mist = (next_total_received as u64);
+    state.sft_reward_sponsored_mist = (next_sponsored_mist as u64);
+    state.sft_reward_max_claim_count = (next_max_claim_count as u64);
+}
+
+#[allow(lint(self_transfer))]
+public fun burn_sft_for_msui(
+    state: &mut ReserveState,
+    sft: OutageSft,
+    permit: BurnPermit,
+    ctx: &mut TxContext,
+) {
+    assert!(state.sft_reward_enabled, E_SFT_REWARD_DISABLED);
+    assert!(
+        state.sft_reward_claimed_count < state.sft_reward_max_claim_count,
+        E_SFT_REWARD_POOL_EXHAUSTED,
+    );
+
+    let reward_base_units = calculate_sft_reward_base_units(state);
+    assert!(reward_base_units > 0, E_MINT_TOO_SMALL);
+    let next_total_minted =
+        (state.total_minted_base_units as u128) + (reward_base_units as u128);
+    assert!(next_total_minted <= (state.max_supply_base_units as u128), E_MAX_SUPPLY_EXCEEDED);
+    let next_reward_minted =
+        (state.sft_reward_minted_base_units as u128) + (reward_base_units as u128);
+    assert!(next_reward_minted <= U64_MAX, E_SFT_REWARD_OVERFLOW);
+    let next_claimed_count = state.sft_reward_claimed_count + 1;
+    let burned_sft_id = object::id(&sft);
+
+    outage::burn_with_permit(sft, permit, ctx);
+
+    state.sft_reward_claimed_count = next_claimed_count;
+    state.sft_reward_minted_base_units = (next_reward_minted as u64);
+    state.total_minted_base_units = (next_total_minted as u64);
+
+    let minted = coin::mint(&mut state.treasury_cap, reward_base_units, ctx);
+    event::emit(SftRewardClaimEvent {
+        claimant: ctx.sender(),
+        burned_sft_id,
+        reward_base_units,
+        claimed_count: next_claimed_count,
+        max_claim_count: state.sft_reward_max_claim_count,
+    });
+    transfer::public_transfer(minted, ctx.sender())
+}
+
 fun deposit_and_mint(
     state: &mut ReserveState,
     treasury: &mut TreasuryVault,
@@ -265,6 +388,21 @@ fun calculate_mint_base_units(payment_mist: u64, mint_rate_msui_per_sui: u64): u
     (minted_base_units as u64)
 }
 
+fun calculate_sft_reward_base_units(state: &ReserveState): u64 {
+    let reward_equivalent = (state.sft_reward_sui_equivalent_mist as u128);
+    let rate = (state.sft_reward_rate_msui_per_sui as u128);
+    assert!(reward_equivalent <= U128_MAX / rate, E_SFT_REWARD_OVERFLOW);
+    let reward_times_rate = reward_equivalent * rate;
+    assert!(
+        reward_times_rate <= U128_MAX / MSUI_BASE_UNITS_PER_MSUI,
+        E_SFT_REWARD_OVERFLOW,
+    );
+    let numerator = reward_times_rate * MSUI_BASE_UNITS_PER_MSUI;
+    let reward_base_units = numerator / MIST_PER_SUI;
+    assert!(reward_base_units <= U64_MAX, E_SFT_REWARD_OVERFLOW);
+    (reward_base_units as u64)
+}
+
 public fun mint_enabled(state: &ReserveState): bool {
     state.mint_enabled
 }
@@ -291,6 +429,18 @@ public fun error_wrong_mint_phase(): u64 {
 
 public fun error_window_cap_exceeded(): u64 {
     E_WINDOW_CAP_EXCEEDED
+}
+
+public fun error_sft_reward_disabled(): u64 {
+    E_SFT_REWARD_DISABLED
+}
+
+public fun error_sft_reward_pool_exhausted(): u64 {
+    E_SFT_REWARD_POOL_EXHAUSTED
+}
+
+public fun error_sft_reward_overflow(): u64 {
+    E_SFT_REWARD_OVERFLOW
 }
 
 public fun phase_closed(): u8 {
@@ -331,6 +481,46 @@ public fun active_window_cap_mist(state: &ReserveState): u64 {
 
 public fun active_window_minted_mist(state: &ReserveState): u64 {
     state.active_window_minted_mist
+}
+
+public fun sft_reward_enabled(state: &ReserveState): bool {
+    state.sft_reward_enabled
+}
+
+public fun sft_reward_sui_equivalent_mist(state: &ReserveState): u64 {
+    state.sft_reward_sui_equivalent_mist
+}
+
+public fun sft_reward_rate_msui_per_sui(state: &ReserveState): u64 {
+    state.sft_reward_rate_msui_per_sui
+}
+
+public fun sft_reward_sponsored_mist(state: &ReserveState): u64 {
+    state.sft_reward_sponsored_mist
+}
+
+public fun sft_reward_claimed_count(state: &ReserveState): u64 {
+    state.sft_reward_claimed_count
+}
+
+public fun sft_reward_max_claim_count(state: &ReserveState): u64 {
+    state.sft_reward_max_claim_count
+}
+
+public fun sft_reward_remaining_claim_count(state: &ReserveState): u64 {
+    if (state.sft_reward_claimed_count >= state.sft_reward_max_claim_count) {
+        0
+    } else {
+        state.sft_reward_max_claim_count - state.sft_reward_claimed_count
+    }
+}
+
+public fun sft_reward_minted_base_units(state: &ReserveState): u64 {
+    state.sft_reward_minted_base_units
+}
+
+public fun sft_reward_base_units(state: &ReserveState): u64 {
+    calculate_sft_reward_base_units(state)
 }
 
 public fun min_mint_mist(state: &ReserveState): u64 {
