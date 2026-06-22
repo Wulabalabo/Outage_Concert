@@ -68,8 +68,8 @@ Reminder: the sponsored reward framing is 100 MSUI SFT for eligible SFT holders.
 
 ## Local Verification
 
-- [x] `bun run move:msui:test` passed on 2026-06-22: 29 tests passed.
-- [x] `bun run web:test` passed on 2026-06-22: 27 files and 368 tests passed.
+- [x] `bun run move:msui:test` passed on 2026-06-22: 33 tests passed.
+- [x] `bun run web:test` passed on 2026-06-22: 27 files and 380 tests passed.
 - [x] `bun run web:typecheck` passed on 2026-06-22.
 - [x] `bun run web:build` passed on 2026-06-22 with repo-local `XDG_CONFIG_HOME`.
 - [x] `sui move build --path contracts/micro_suitegy --build-env mainnet` passed on 2026-06-22 and updated `contracts/micro_suitegy/Move.lock`.
@@ -78,8 +78,11 @@ Reminder: the sponsored reward framing is 100 MSUI SFT for eligible SFT holders.
 
 ## Move Publish Preflight
 
-- [ ] Confirm whether the launch will publish `contracts/outage_chronicles` and `contracts/micro_suitegy` together, or depend on an already published Outage package.
-- [ ] If depending on an already published Outage package, update `contracts/micro_suitegy/Move.toml` and named addresses before publish, then rerun:
+- [x] Mainnet launch depends on the already published Outage package. Do not republish `contracts/outage_chronicles` for the MSUI launch.
+- [x] Published Outage mainnet package ID: `0x4d44f25e1f09ce78b7aeb7d8cc0803592a9d8cbea79890eb1b7fe2dab7d99058`.
+- [x] Outage mainnet publish metadata source: `contracts/outage_chronicles/Published.toml` (`published.mainnet.published-at` and `original-id` match the package ID above).
+- [ ] Keep the MSUI dependency as `outage_chronicles = { local = "../outage_chronicles" }` and rely on `contracts/outage_chronicles/Published.toml` for mainnet address resolution. Do not publish with `--with-unpublished-dependencies`.
+- [ ] Before final MSUI publish, rerun:
 
 ```bash
 sui move build --path contracts/micro_suitegy --build-env mainnet

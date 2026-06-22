@@ -18,6 +18,7 @@ const E_SFT_REWARD_POOL_EXHAUSTED: u64 = 7;
 const E_SFT_REWARD_OVERFLOW: u64 = 8;
 const E_VOTER_PASS_WRONG_OWNER: u64 = 9;
 const E_VOTER_PASS_CAP_EXCEEDED: u64 = 10;
+const E_SFT_REWARD_INVALID_FUNDING_AMOUNT: u64 = 11;
 
 const U64_MAX: u128 = 18_446_744_073_709_551_615;
 const U128_MAX: u128 = 340_282_366_920_938_463_463_374_607_431_768_211_455;
@@ -101,6 +102,7 @@ public struct FounderSeedMintEvent has copy, drop {
     recipient: address,
     sui_received_mist: u64,
     msui_minted_base_units: u64,
+    rate_msui_per_sui: u64,
 }
 
 public struct SftRewardClaimEvent has copy, drop {
@@ -129,6 +131,11 @@ public fun founder_seed_mint_event_sui_received_mist(event: &FounderSeedMintEven
 #[test_only]
 public fun founder_seed_mint_event_msui_minted_base_units(event: &FounderSeedMintEvent): u64 {
     event.msui_minted_base_units
+}
+
+#[test_only]
+public fun founder_seed_mint_event_rate_msui_per_sui(event: &FounderSeedMintEvent): u64 {
+    event.rate_msui_per_sui
 }
 
 #[test_only]
@@ -371,18 +378,19 @@ public fun admin_seed_mint(
     state: &mut ReserveState,
     treasury: &mut TreasuryVault,
     payment: Coin<SUI>,
+    seed_rate_msui_per_sui: u64,
     recipient: address,
     ctx: &mut TxContext,
 ) {
     let payment_mist = coin::value(&payment);
-    let rate_msui_per_sui = state.active_window_rate_msui_per_sui;
     let (minted, minted_base_units) =
-        deposit_and_mint(state, treasury, payment, rate_msui_per_sui, ctx);
+        deposit_and_mint(state, treasury, payment, seed_rate_msui_per_sui, ctx);
     event::emit(FounderSeedMintEvent {
         admin: ctx.sender(),
         recipient,
         sui_received_mist: payment_mist,
         msui_minted_base_units: minted_base_units,
+        rate_msui_per_sui: seed_rate_msui_per_sui,
     });
     transfer::public_transfer(minted, recipient)
 }
@@ -395,6 +403,10 @@ public fun fund_sft_reward_pool(
 ) {
     let payment_mist = coin::value(&payment);
     assert!(state.sft_reward_sui_equivalent_mist > 0, E_SFT_REWARD_OVERFLOW);
+    assert!(
+        payment_mist % state.sft_reward_sui_equivalent_mist == 0,
+        E_SFT_REWARD_INVALID_FUNDING_AMOUNT,
+    );
 
     let added_claim_count = payment_mist / state.sft_reward_sui_equivalent_mist;
     let next_sponsored_mist =
@@ -548,6 +560,10 @@ public fun error_sft_reward_pool_exhausted(): u64 {
 
 public fun error_sft_reward_overflow(): u64 {
     E_SFT_REWARD_OVERFLOW
+}
+
+public fun error_sft_reward_invalid_funding_amount(): u64 {
+    E_SFT_REWARD_INVALID_FUNDING_AMOUNT
 }
 
 public fun error_voter_pass_wrong_owner(): u64 {

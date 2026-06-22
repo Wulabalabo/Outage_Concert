@@ -24,6 +24,13 @@ From the publish JSON, copy:
 
 ## Micro SUItegy Contract
 
+Mainnet MSUI deployment depends on the already published Outage package:
+
+- Outage mainnet package ID: `0x4d44f25e1f09ce78b7aeb7d8cc0803592a9d8cbea79890eb1b7fe2dab7d99058`
+- Source of truth: `contracts/outage_chronicles/Published.toml`
+
+Do not republish `contracts/outage_chronicles` for the MSUI launch, and do not use `--with-unpublished-dependencies` for the MSUI publish.
+
 Build and test the Micro SUItegy Move package through the root scripts:
 
 ```bash

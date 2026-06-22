@@ -143,6 +143,7 @@ export function buildMsuiAdminSeedMintTransaction(options: {
   reserveStateId: string;
   treasuryVaultId: string;
   amountMist: U64Value;
+  seedRateMsuiPerSui: U64Value;
   recipient: string;
 }) {
   const tx = new Transaction();
@@ -157,6 +158,7 @@ export function buildMsuiAdminSeedMintTransaction(options: {
       tx.object(options.reserveStateId),
       tx.object(options.treasuryVaultId),
       payment,
+      tx.pure.u64(normalizePositiveU64(options.seedRateMsuiPerSui, "seedRateMsuiPerSui")),
       tx.pure.address(options.recipient),
     ],
   });

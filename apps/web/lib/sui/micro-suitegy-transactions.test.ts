@@ -347,19 +347,20 @@ describe("buildSetMsuiMintWindowTransaction", () => {
 });
 
 describe("buildMsuiAdminSeedMintTransaction", () => {
-  it("splits payment from gas and passes admin, state, treasury, payment, and recipient", () => {
+  it("splits payment from gas and passes admin, state, treasury, payment, seed rate, and recipient", () => {
     const tx = buildMsuiAdminSeedMintTransaction({
       packageId,
       adminCapId,
       reserveStateId,
       treasuryVaultId,
       amountMist: 5_000_000_000n,
+      seedRateMsuiPerSui: 1_000n,
       recipient,
     });
     const data = transactionData(tx);
 
     expect(objectIds(tx)).toEqual([adminCapId, reserveStateId, treasuryVaultId]);
-    expect(pureU64Values(tx)).toEqual([5_000_000_000n]);
+    expect(pureU64Values(tx)).toEqual([5_000_000_000n, 1_000n]);
     expect(data.commands).toEqual([
       {
         SplitCoins: {
@@ -380,6 +381,7 @@ describe("buildMsuiAdminSeedMintTransaction", () => {
             { Input: 3, type: "object", $kind: "Input" },
             { NestedResult: [0, 0], $kind: "NestedResult" },
             { Input: 4, type: "pure", $kind: "Input" },
+            { Input: 5, type: "pure", $kind: "Input" },
           ],
         },
         $kind: "MoveCall",
@@ -395,6 +397,21 @@ describe("buildMsuiAdminSeedMintTransaction", () => {
         reserveStateId,
         treasuryVaultId,
         amountMist,
+        seedRateMsuiPerSui: 1_000n,
+        recipient,
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it.each(invalidPositiveU64Values)("rejects invalid seed rate %s", (seedRateMsuiPerSui) => {
+    expect(() =>
+      buildMsuiAdminSeedMintTransaction({
+        packageId,
+        adminCapId,
+        reserveStateId,
+        treasuryVaultId,
+        amountMist: 5_000_000_000n,
+        seedRateMsuiPerSui,
         recipient,
       }),
     ).toThrow(RangeError);

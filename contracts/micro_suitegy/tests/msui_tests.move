@@ -215,7 +215,15 @@ fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
     let mut treasury: TreasuryVault = scenario.take_shared();
     let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
 
-    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        payment,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        USER,
+        scenario.ctx(),
+    );
 
     assert!(msui::mint_phase(&reserve) == msui::phase_closed(), 0);
     assert!(msui::treasury_balance_mist(&treasury) == ONE_SUI_MIST, 1);
@@ -232,6 +240,11 @@ fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
             ONE_SUI_MSUI_BASE_UNITS,
         9,
     );
+    assert!(
+        msui::founder_seed_mint_event_rate_msui_per_sui(&seed_event) ==
+            DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        10,
+    );
 
     ts::return_shared(reserve);
     ts::return_shared(treasury);
@@ -239,7 +252,63 @@ fun admin_seed_mint_works_while_phase_closed_and_sends_msui_to_recipient() {
 
     scenario.next_tx(USER);
     let minted: Coin<MSUI> = scenario.take_from_sender();
-    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 10);
+    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 11);
+    scenario.return_to_sender(minted);
+
+    scenario.end();
+}
+
+#[test]
+fun admin_seed_mint_uses_explicit_seed_rate_after_window_rate_changes() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    msui::set_mint_window(
+        &cap,
+        &mut reserve,
+        msui::phase_public(),
+        UPDATED_MINT_RATE_MSUI_PER_SUI,
+        TWO_SUI_MIST,
+    );
+    let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
+
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        payment,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        USER,
+        scenario.ctx(),
+    );
+
+    assert!(msui::active_window_rate_msui_per_sui(&reserve) == UPDATED_MINT_RATE_MSUI_PER_SUI, 0);
+    assert!(msui::active_window_minted_mist(&reserve) == 0, 1);
+    assert!(msui::total_minted_base_units(&reserve) == ONE_SUI_MSUI_BASE_UNITS, 2);
+    let seed_event = event::events_by_type<msui::FounderSeedMintEvent>()[0];
+    assert!(
+        msui::founder_seed_mint_event_rate_msui_per_sui(&seed_event) ==
+            DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        3,
+    );
+    assert!(
+        msui::founder_seed_mint_event_msui_minted_base_units(&seed_event) ==
+            ONE_SUI_MSUI_BASE_UNITS,
+        4,
+    );
+
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    scenario.return_to_sender(cap);
+
+    scenario.next_tx(USER);
+    let minted: Coin<MSUI> = scenario.take_from_sender();
+    assert!(coin::value(&minted) == ONE_SUI_MSUI_BASE_UNITS, 5);
     scenario.return_to_sender(minted);
 
     scenario.end();
@@ -258,7 +327,15 @@ fun admin_seed_mint_below_minimum_aborts() {
     let mut treasury: TreasuryVault = scenario.take_shared();
     let payment = coin::mint_for_testing<SUI>(DEFAULT_MIN_MINT_MIST - 1, scenario.ctx());
 
-    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        payment,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        USER,
+        scenario.ctx(),
+    );
 
     abort E_TEST_UNEXPECTED_SUCCESS
 }
@@ -287,6 +364,7 @@ fun admin_seed_mint_beyond_max_supply_aborts() {
         &mut reserve,
         &mut treasury,
         first_payment,
+        MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI,
         ADMIN,
         scenario.ctx(),
     );
@@ -307,6 +385,7 @@ fun admin_seed_mint_beyond_max_supply_aborts() {
         &mut reserve,
         &mut treasury,
         second_payment,
+        MAX_SUPPLY_FILL_RATE_MSUI_PER_SUI,
         USER,
         scenario.ctx(),
     );
@@ -327,7 +406,15 @@ fun user_wallet_cannot_take_admin_cap_for_seed_mint() {
     let mut treasury: TreasuryVault = scenario.take_shared();
     let payment = coin::mint_for_testing<SUI>(ONE_SUI_MIST, scenario.ctx());
 
-    msui::admin_seed_mint(&cap, &mut reserve, &mut treasury, payment, USER, scenario.ctx());
+    msui::admin_seed_mint(
+        &cap,
+        &mut reserve,
+        &mut treasury,
+        payment,
+        DEFAULT_MINT_RATE_MSUI_PER_SUI,
+        USER,
+        scenario.ctx(),
+    );
 
     abort E_TEST_UNEXPECTED_SUCCESS
 }
@@ -472,6 +559,24 @@ fun admin_funds_sft_reward_pool_without_minting_sponsor_msui() {
 }
 
 #[test]
+#[expected_failure(abort_code = msui::E_SFT_REWARD_INVALID_FUNDING_AMOUNT)]
+fun fund_sft_reward_pool_rejects_non_multiple_sponsor_deposit() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let cap: AdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST + 1, scenario.ctx());
+
+    msui::fund_sft_reward_pool(&cap, &mut reserve, &mut treasury, payment);
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
 fun burn_sft_for_msui_mints_locked_reward_and_updates_capacity() {
     let mut scenario = ts::begin(ADMIN);
 
@@ -549,6 +654,107 @@ fun burn_sft_for_msui_mints_locked_reward_and_updates_capacity() {
     scenario.return_to_sender(reward);
 
     scenario.end();
+}
+
+#[test]
+#[expected_failure(abort_code = outage::EWrongBurnPermitSft)]
+fun burn_sft_for_msui_rejects_permit_for_different_sft() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+    msui::fund_sft_reward_pool(&msui_cap, &mut reserve, &mut treasury, payment);
+    msui::set_sft_reward_enabled(&msui_cap, &mut reserve, true);
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"first.png".to_string(), scenario.ctx());
+    outage::mint(&mut config, b"second.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let second_sft: OutageSft = scenario.take_from_sender();
+    let first_sft: OutageSft = scenario.take_from_sender();
+    let first_sft_id = object::id(&first_sft);
+    scenario.return_to_sender(first_sft);
+    scenario.return_to_sender(second_sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, first_sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let second_sft: OutageSft = scenario.take_from_sender();
+    let permit: BurnPermit = scenario.take_from_sender();
+
+    msui::burn_sft_for_msui(&mut reserve, second_sft, permit, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
+}
+
+#[test]
+#[expected_failure(abort_code = outage::EWrongBurnPermitOwner)]
+fun burn_sft_for_msui_rejects_sender_that_is_not_permit_owner() {
+    let mut scenario = ts::begin(ADMIN);
+
+    msui::init_for_testing(scenario.ctx());
+    outage::init_for_testing(scenario.ctx());
+
+    scenario.next_tx(ADMIN);
+    let msui_cap: AdminCap = scenario.take_from_sender();
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    let mut reserve: ReserveState = scenario.take_shared();
+    let mut treasury: TreasuryVault = scenario.take_shared();
+    let mut config: MintConfig = scenario.take_shared();
+    outage::set_mint_enabled(&outage_cap, &mut config, true);
+    let payment = coin::mint_for_testing<SUI>(FIFTY_SUI_MIST, scenario.ctx());
+    msui::fund_sft_reward_pool(&msui_cap, &mut reserve, &mut treasury, payment);
+    msui::set_sft_reward_enabled(&msui_cap, &mut reserve, true);
+    scenario.return_to_sender(msui_cap);
+    scenario.return_to_sender(outage_cap);
+    ts::return_shared(reserve);
+    ts::return_shared(treasury);
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let mut config: MintConfig = scenario.take_shared();
+    outage::mint(&mut config, b"wrong-owner.png".to_string(), scenario.ctx());
+    ts::return_shared(config);
+
+    scenario.next_tx(USER);
+    let sft: OutageSft = scenario.take_from_sender();
+    let sft_id = object::id(&sft);
+    scenario.return_to_sender(sft);
+
+    scenario.next_tx(ADMIN);
+    let outage_cap: OutageAdminCap = scenario.take_from_sender();
+    outage::authorize_burn(&outage_cap, sft_id, USER, scenario.ctx());
+    scenario.return_to_sender(outage_cap);
+
+    scenario.next_tx(OTHER_USER);
+    let mut reserve: ReserveState = scenario.take_shared();
+    let sft: OutageSft = ts::take_from_address(&scenario, USER);
+    let permit: BurnPermit = ts::take_from_address(&scenario, USER);
+
+    msui::burn_sft_for_msui(&mut reserve, sft, permit, scenario.ctx());
+
+    abort E_TEST_UNEXPECTED_SUCCESS
 }
 
 #[test]
