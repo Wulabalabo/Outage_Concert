@@ -21,6 +21,13 @@ export type MicroSuitegyPanelProps = {
   windowUsageText?: string;
   hasSftRewardClaim?: boolean;
   isSftRewardPending?: boolean;
+  sftRewardPool?: {
+    enabled: boolean;
+    sponsoredSuiText: string;
+    claimedCountText: string;
+    remainingCountText: string;
+    rewardMsuiText: string;
+  };
   hasVoterMintPass?: boolean;
   voterPassRemainingText?: string;
   isMintEnabled: boolean;
@@ -39,28 +46,32 @@ export type MicroSuitegyPanelProps = {
 };
 
 const DEFAULT_SIGNAL_PROPOSALS: NonNullable<MicroSuitegyPanelProps["signalProposals"]> = [
-  { id: "continue-accumulation", title: "continue accumulation", status: "signal-only" },
-  { id: "pause-issuance", title: "pause issuance", status: "signal-only" },
-  { id: "buyback-burn-research", title: "buyback/burn research", status: "signal-only" },
-  { id: "keep-2x-disabled", title: "keep 2x disabled", status: "signal-only" },
-  { id: "research-2x-activation", title: "research 2x activation", status: "signal-only" },
+  { id: "continue-accumulation", title: "继续增持", status: "signal-only" },
+  { id: "pause-issuance", title: "暂停发行", status: "signal-only" },
+  { id: "buyback-burn-research", title: "回购/Burn 研究", status: "signal-only" },
+  { id: "keep-2x-disabled", title: "继续关闭 2x", status: "signal-only" },
+  { id: "research-2x-activation", title: "研究开启 2x", status: "signal-only" },
 ];
 
 const RISK_LINES = [
-  "SFT burn reward is sponsored by treasury seed funding.",
-  "Voter mint pass cap: 100 SUI.",
-  "MSUI is transferable and market-priced.",
-  "Mint rate is not NAV.",
-  "MSUI has no phase-one redemption claim.",
-  "Treasury value can go down.",
-  "2x SUI exposure can lose money quickly and may be liquidated.",
-  "Not investment advice.",
-  "Redeem disabled.",
-  "Risk sleeve disabled.",
-  "This is not staking.",
-  "MVP votes are holder signals.",
-  "Future redemption, burn, and 2x policy require governance and additional protocol work.",
+  "SFT burn 奖励由 treasury seed 基金赞助。",
+  "Voter Mint Pass 上限：100 SUI。",
+  "MSUI 可转让，价格由市场决定。",
+  "MSUI 第一阶段没有赎回权。",
+  "Treasury 价值可能下跌。",
+  "非投资建议。",
+  "Redeem 暂未启用。",
+  "Risk sleeve 暂未启用。",
+  "这不是 staking。",
+  "MVP 阶段投票仅代表 Holder 信号。",
 ];
+
+const SIGNAL_STATUS_LABELS: Record<SignalProposalStatus, string> = {
+  "signal-only": "信号投票",
+  queued: "已排队",
+  executed: "已执行",
+  rejected: "已拒绝",
+};
 
 function parseMintRate(mintRateText: string) {
   const numberPattern = "(?:\\d+|\\d{1,3}(?:,\\d{3})+)";
@@ -99,6 +110,7 @@ export function MicroSuitegyPanel({
   windowUsageText,
   hasSftRewardClaim = false,
   isSftRewardPending = false,
+  sftRewardPool,
   hasVoterMintPass = false,
   voterPassRemainingText,
   isMintEnabled,
@@ -137,16 +149,16 @@ export function MicroSuitegyPanel({
   const canUsePaidMint = (canUsePublicMint || canUseVoterMint) && isMintEnabled;
   const canEditAmount = configReady && walletConnected && canUsePaidMint && !isMintPending;
   const mintDisabled = !canEditAmount || !amountIsValid || !rateIsValid;
-  const paidMintButtonLabel = isVoterPhase ? "Mint with voter pass" : "Mint MSUI";
+  const paidMintButtonLabel = isVoterPhase ? "使用 Voter Pass Mint" : "Mint MSUI";
   const statusText = !configReady
-    ? "Setup required"
+    ? "需要配置"
     : isClosedPhase
-      ? "Mint closed"
+      ? "Mint 已关闭"
       : canUsePaidMint
-        ? "Mint open"
+        ? "Mint 已开放"
         : isVoterPhase
-          ? "Voter pass required"
-          : "Mint paused";
+          ? "需要 Voter Pass"
+          : "Mint 已暂停";
   const statusTone = !configReady
     ? "text-[#ffcf70]"
     : canUsePaidMint
@@ -154,19 +166,19 @@ export function MicroSuitegyPanel({
       : "text-[#ffb4ab]";
   const voterPhaseMessage =
     configReady && walletConnected && isVoterPhase && !hasVoterMintPass
-      ? "Wallet does not hold a voter mint pass."
+      ? "当前钱包没有 Voter Mint Pass。"
       : undefined;
   const amountValidationMessage =
     canEditAmount && amountIsEmpty
-      ? "Enter a SUI amount."
+      ? "请输入 SUI 数量。"
       : amountTouched && !amountIsNumeric
-        ? "Enter a numeric SUI amount."
+        ? "请输入数字格式的 SUI 数量。"
         : amountTouched && !amountHasValidPrecision
-          ? "Enter up to 9 decimal places."
+          ? "最多支持 9 位小数。"
           : amountTouched && parsedAmount <= 0
-          ? "Enter a SUI amount greater than 0."
+          ? "请输入大于 0 的 SUI 数量。"
           : undefined;
-  const rateValidationMessage = rateIsValid ? undefined : "Mint rate is unavailable for this estimate.";
+  const rateValidationMessage = rateIsValid ? undefined : "Mint rate 暂时不可用于估算。";
   const amountInputDescriptionIds = [
     amountValidationMessage ? "micro-suitegy-amount-error" : null,
     rateValidationMessage ? "micro-suitegy-rate-error" : null,
@@ -221,7 +233,7 @@ export function MicroSuitegyPanel({
       } catch {
         if (!cancelled) {
           setFetchedSignalProposals(null);
-          setSignalStatusWarning("Signal backend unavailable; showing research defaults.");
+          setSignalStatusWarning("Signal backend 不可用，显示研究默认项。");
         }
       }
     }
@@ -235,7 +247,7 @@ export function MicroSuitegyPanel({
 
   return (
     <section
-      aria-label="Micro SUItegy control panel"
+      aria-label="Micro SUItegy 控制台"
       className="w-full rounded-lg border border-white/10 bg-[linear-gradient(135deg,rgba(5,9,18,0.82),rgba(13,29,34,0.72)_48%,rgba(22,18,28,0.78))] p-4 text-[#e1e2eb] shadow-[0_18px_44px_rgba(0,0,0,0.42)] backdrop-blur-xl"
     >
       <div className="flex flex-col gap-4">
@@ -244,10 +256,10 @@ export function MicroSuitegyPanel({
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#14d1ff]">
               Micro SUItegy
             </p>
-            <h2 className="mt-1 text-xl font-semibold leading-7 text-white">MSUI Control Panel</h2>
+            <h2 className="mt-1 text-xl font-semibold leading-7 text-white">MSUI 控制台</h2>
           </div>
           <div
-            aria-label="Micro SUItegy configuration"
+            aria-label="Micro SUItegy 配置"
             className="inline-flex min-h-9 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]"
             role="status"
           >
@@ -262,16 +274,52 @@ export function MicroSuitegyPanel({
 
         {!configReady ? (
           <p className="rounded-md border border-[#ffcf70]/25 bg-[#ffcf70]/10 px-3 py-2 text-sm leading-5 text-[#ffe1a3]">
-            Micro SUItegy config is not deployed.
+            Micro SUItegy 配置尚未部署。
           </p>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="micro-suitegy-metrics">
           <MetricTile label="Treasury SUI" value={treasurySuiText} tone="cyan" />
-          <MetricTile label="Total minted" value={totalMintedText} tone="green" />
-          <MetricTile label="Wallet MSUI" value={walletMsuiText} tone="violet" />
+          <MetricTile label="已 Mint 总量" value={totalMintedText} tone="green" />
+          <MetricTile label="钱包 MSUI" value={walletMsuiText} tone="violet" />
           <MetricTile label="Mint rate" value={mintRateText} tone="amber" />
         </div>
+
+        {sftRewardPool ? (
+          <section
+            aria-label="SFT reward pool"
+            className="rounded-lg border border-[#8eeeb4]/18 bg-[#07120f]/70 p-3"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8eeeb4]">
+                  SFT reward pool
+                </p>
+                <p className="mt-1 text-sm leading-5 text-[#cbd3df]">
+                  奖励资金会进入 Treasury SUI，用于赞助 SFT burn reward。
+                </p>
+              </div>
+              <span
+                className={`inline-flex min-h-8 items-center rounded-md border px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] ${
+                  sftRewardPool.enabled
+                    ? "border-[#8eeeb4]/25 bg-[#8eeeb4]/10 text-[#8eeeb4]"
+                    : "border-[#ffcf70]/25 bg-[#ffcf70]/10 text-[#ffcf70]"
+                }`}
+              >
+                {sftRewardPool.enabled ? "奖励开启" : "奖励暂停"}
+              </span>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <RewardPoolMetric label="已注入 Treasury" value={sftRewardPool.sponsoredSuiText} />
+              <RewardPoolMetric label="已领取 / 总额度" value={sftRewardPool.claimedCountText} />
+              <RewardPoolMetric label="剩余可领取" value={sftRewardPool.remainingCountText} />
+              <RewardPoolMetric label="每个 SFT 可得" value={sftRewardPool.rewardMsuiText} />
+            </div>
+            <p className="mt-3 rounded-md border border-[#ffcf70]/20 bg-[#ffcf70]/8 px-3 py-2 text-xs leading-5 text-[#ffe1a3]">
+              额度耗尽时 Claim 会失败，SFT 不会被 burn。
+            </p>
+          </section>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
           <form
@@ -289,11 +337,11 @@ export function MicroSuitegyPanel({
           >
             <div className="flex items-center justify-between gap-3">
               <label className="font-mono text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-300" htmlFor="micro-suitegy-sui-amount">
-                SUI amount
+                SUI 数量
               </label>
               <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
                 <WalletCards aria-hidden="true" className="h-3.5 w-3.5" />
-                {walletConnected ? "Wallet connected" : "Wallet disconnected"}
+                {walletConnected ? "钱包已连接" : "钱包未连接"}
               </span>
             </div>
             <input
@@ -325,18 +373,18 @@ export function MicroSuitegyPanel({
             ) : null}
             {voterPhaseMessage ? <p className="mt-2 text-xs leading-5 text-[#ffcf70]">{voterPhaseMessage}</p> : null}
             <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-[#8eeeb4]/20 bg-[#8eeeb4]/8 px-3 py-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Estimate</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">预计获得</span>
               <span className="text-right font-mono text-sm font-semibold text-[#8eeeb4]">{estimate}</span>
             </div>
             {windowUsageText ? (
               <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Window</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">窗口</span>
                 <span className="text-right font-mono text-xs font-semibold text-[#cbd3df]">{windowUsageText}</span>
               </div>
             ) : null}
             {isVoterPhase && voterPassRemainingText ? (
               <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Pass cap</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-gray-400">Pass 额度</span>
                 <span className="text-right font-mono text-xs font-semibold text-[#cbd3df]">{voterPassRemainingText}</span>
               </div>
             ) : null}
@@ -355,7 +403,7 @@ export function MicroSuitegyPanel({
               type="button"
             >
               {isSftRewardPending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
-              {isSftRewardPending ? "Claiming SFT reward" : "Claim SFT reward"}
+              {isSftRewardPending ? "正在 Claim SFT 奖励" : "Claim SFT 奖励"}
             </button>
             {digest ? <p className="mt-3 break-all font-mono text-xs text-[#adc7ff]">Digest: {digest}</p> : null}
             {error ? (
@@ -367,7 +415,7 @@ export function MicroSuitegyPanel({
 
           <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-300">
-              Phase one constraints
+              第一阶段约束
             </h3>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {RISK_LINES.map((line) => (
@@ -382,13 +430,13 @@ export function MicroSuitegyPanel({
         <div className="rounded-lg border border-white/10 bg-white/[0.035] p-3" data-testid="micro-suitegy-governance">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-300">
-              Governance signals
+              治理信号
             </h3>
-            <span className="text-xs text-[#cbd3df]">Holder signals only</span>
+            <span className="text-xs text-[#cbd3df]">仅作为 Holder 信号</span>
           </div>
           {signalStatusWarning ? (
             <p
-              aria-label="Signal status"
+              aria-label="Signal 状态"
               className="mt-3 rounded-md border border-[#ffcf70]/25 bg-[#ffcf70]/10 px-3 py-2 text-xs leading-5 text-[#ffe1a3]"
               role="status"
             >
@@ -403,7 +451,7 @@ export function MicroSuitegyPanel({
               >
                 <span className="min-w-0 break-words text-sm font-semibold leading-5 text-white">{proposal.title}</span>
                 <span className={proposal.status === "signal-only" ? "mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ffcf70]" : "mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#adc7ff]"}>
-                  {proposal.status}
+                  {SIGNAL_STATUS_LABELS[proposal.status]}
                 </span>
               </li>
             ))}
@@ -411,6 +459,15 @@ export function MicroSuitegyPanel({
         </div>
       </div>
     </section>
+  );
+}
+
+function RewardPoolMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-h-[4.5rem] rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.13em] text-gray-400">{label}</p>
+      <p className="mt-2 break-words font-mono text-sm font-semibold leading-5 text-white">{value}</p>
+    </div>
   );
 }
 

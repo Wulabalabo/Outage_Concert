@@ -74,6 +74,62 @@ describe("parseReserveStateObject", () => {
     });
   });
 
+  it("parses a Sui gRPC ReserveState object with type outside json fields", () => {
+    expect(
+      parseReserveStateObject(
+        {
+          object: {
+            objectId: "0xreserve-grpc",
+            type: `${packageId}::msui::ReserveState`,
+            json: {
+              mint_enabled: false,
+              mint_phase: 0,
+              mint_rate_msui_per_sui: "1000",
+              min_mint_mist: "100000000",
+              active_window_rate_msui_per_sui: "1000",
+              active_window_cap_mist: "0",
+              active_window_minted_mist: "0",
+              max_supply_base_units: "1000000000000000000",
+              total_minted_base_units: "0",
+              total_burned_for_signal_base_units: "0",
+              redeem_status: 0,
+              risk_sleeve_status: 0,
+              governance_mode: 0,
+              sft_reward_enabled: false,
+              sft_reward_sui_equivalent_mist: "100000000",
+              sft_reward_rate_msui_per_sui: "1000",
+              sft_reward_sponsored_mist: "0",
+              sft_reward_claimed_count: "0",
+              sft_reward_max_claim_count: "0",
+            },
+          },
+        },
+        packageId,
+      ),
+    ).toEqual({
+      objectId: "0xreserve-grpc",
+      mintEnabled: false,
+      mintPhase: 0,
+      mintRateMsuiPerSui: 1000,
+      minMintMist: 100_000_000n,
+      activeWindowRateMsuiPerSui: 1000,
+      activeWindowCapMist: 0n,
+      activeWindowMintedMist: 0n,
+      maxSupplyBaseUnits: 1_000_000_000_000_000_000n,
+      totalMintedBaseUnits: 0n,
+      totalBurnedForSignalBaseUnits: 0n,
+      redeemStatus: 0,
+      riskSleeveStatus: 0,
+      governanceMode: 0,
+      sftRewardEnabled: false,
+      sftRewardSuiEquivalentMist: 100_000_000n,
+      sftRewardRateMsuiPerSui: 1000,
+      sftRewardSponsoredMist: 0n,
+      sftRewardClaimedCount: 0n,
+      sftRewardMaxClaimCount: 0n,
+    });
+  });
+
   it("rejects the wrong object type", () => {
     expect(
       parseReserveStateObject(
@@ -280,6 +336,34 @@ describe("parseVoterMintPassObject", () => {
 });
 
 describe("parseTreasuryVaultObject", () => {
+  it("parses a Sui gRPC TreasuryVault object with type outside json fields", () => {
+    const parsed = parseTreasuryVaultObject(
+      {
+        object: {
+          objectId: "0xvault-grpc",
+          type: `${packageId}::msui::TreasuryVault`,
+          json: {
+            balance: "0",
+            total_sui_received_mist: "0",
+            total_sui_withdrawn_mist: "0",
+            reserved_sui_mist: "0",
+            deployed_sui_mist: "0",
+          },
+        },
+      },
+      packageId,
+    );
+
+    expect(parsed).toEqual({
+      objectId: "0xvault-grpc",
+      balanceMist: 0n,
+      totalSuiReceivedMist: 0n,
+      totalSuiWithdrawnMist: 0n,
+      reservedSuiMist: 0n,
+      deployedSuiMist: 0n,
+    });
+  });
+
   it("parses a TreasuryVault gRPC json object with flexible balance shapes", () => {
     const parsed = parseTreasuryVaultObject(
       {

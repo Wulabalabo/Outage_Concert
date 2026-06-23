@@ -10,6 +10,7 @@ import { AppShell } from "@/components/app-shell";
 import { ChapterMap, type ChapterId } from "@/components/chapter-map";
 import { ChapterPageHeader } from "@/components/chapter-page-header";
 import { MintPanel } from "@/components/mint-panel";
+import { MicroSuitegyAdminPanel } from "@/components/micro-suitegy-admin-panel";
 import { MicroSuitegyPanel } from "@/components/micro-suitegy-panel";
 import { VotePanel } from "@/components/vote-panel";
 import { fetchPollResults, submitSignedPollAdminAction, submitSignedVote } from "@/lib/polls/client";
@@ -30,8 +31,14 @@ import {
 } from "@/lib/sui/micro-suitegy-objects";
 import {
   buildBurnSftForMsuiTransaction,
+  buildCreateVoterMintPassTransaction,
+  buildFundSftRewardPoolTransaction,
   buildMintWithVoterPassTransaction,
+  buildMsuiAdminSeedMintTransaction,
   buildMsuiMintTransaction,
+  buildSetMsuiMintEnabledTransaction,
+  buildSetMsuiMintWindowTransaction,
+  buildSetMsuiSftRewardEnabledTransaction,
 } from "@/lib/sui/micro-suitegy-transactions";
 import {
   findOwnedBurnPermitForSft,
@@ -60,14 +67,14 @@ type ExecutedTransaction = {
   FailedTransaction?: { digest?: string; status?: { success?: boolean } };
 };
 
-type MsuiPendingAction = "public-mint" | "voter-mint" | "sft-reward" | null;
+type MsuiPendingAction = "public-mint" | "voter-mint" | "sft-reward" | "admin" | null;
 
 const MINT_PHASE_CLOSED = 0;
 const MINT_PHASE_VOTER_PRIORITY = 1;
 const MINT_PHASE_PUBLIC = 2;
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Unexpected Sui request failure.";
+  return error instanceof Error ? error.message : "未知 Sui 请求失败。";
 }
 
 function getDigest(result: unknown) {
@@ -96,7 +103,7 @@ function formatSuiText(value: bigint) {
 }
 
 function formatWindowUsage(mintedMist: bigint, capMist: bigint) {
-  return `${formatSuiMist(mintedMist)} / ${formatSuiMist(capMist)} SUI used`;
+  return `已使用 ${formatSuiMist(mintedMist)} / ${formatSuiMist(capMist)} SUI`;
 }
 
 function formatVoterPassRemaining(pass: VoterMintPassView | null) {
@@ -105,7 +112,31 @@ function formatVoterPassRemaining(pass: VoterMintPassView | null) {
   }
 
   const remainingMist = pass.capMist > pass.usedMist ? pass.capMist - pass.usedMist : 0n;
-  return `${formatSuiText(remainingMist)} remaining`;
+  return `剩余 ${formatSuiText(remainingMist)}`;
+}
+
+function formatCount(value: bigint) {
+  return value.toLocaleString("en-US");
+}
+
+function formatSftRewardPool(reserve: ReserveStateView | null) {
+  if (!reserve) {
+    return undefined;
+  }
+
+  const remainingClaimCount =
+    reserve.sftRewardMaxClaimCount > reserve.sftRewardClaimedCount
+      ? reserve.sftRewardMaxClaimCount - reserve.sftRewardClaimedCount
+      : 0n;
+  const rewardBaseUnits = reserve.sftRewardSuiEquivalentMist * BigInt(reserve.sftRewardRateMsuiPerSui);
+
+  return {
+    enabled: reserve.sftRewardEnabled,
+    sponsoredSuiText: `${formatSuiMist(reserve.sftRewardSponsoredMist)} SUI`,
+    claimedCountText: `${formatCount(reserve.sftRewardClaimedCount)} / ${formatCount(reserve.sftRewardMaxClaimCount)}`,
+    remainingCountText: `${formatCount(remainingClaimCount)} 次`,
+    rewardMsuiText: `${formatMsuiBaseUnits(rewardBaseUnits)} MSUI`,
+  };
 }
 
 type VoterMintPassObjectResponse = Parameters<typeof parseVoterMintPassObject>[0];
@@ -127,7 +158,7 @@ function parseSuiAmountToMist(value: string) {
   const match = trimmed.match(/^(?:(\d+)(?:\.(\d{1,9}))?|\.(\d{1,9}))$/);
 
   if (!match) {
-    throw new Error("Enter a positive SUI amount with up to 9 decimal places.");
+    throw new Error("请输入大于 0 且最多 9 位小数的 SUI 数量。");
   }
 
   const whole = BigInt(match[1] ?? "0");
@@ -135,7 +166,7 @@ function parseSuiAmountToMist(value: string) {
   const mist = whole * 1_000_000_000n + fraction;
 
   if (mist <= 0n) {
-    throw new Error("Enter a positive SUI amount with up to 9 decimal places.");
+    throw new Error("请输入大于 0 且最多 9 位小数的 SUI 数量。");
   }
 
   return mist.toString();
@@ -201,7 +232,12 @@ function VotePageBackground() {
   );
 }
 
-function DappSurface() {
+type DappSurfaceProps = {
+  initialChapter: ChapterId | "map";
+  respectVisitState: boolean;
+};
+
+function DappSurface({ initialChapter, respectVisitState }: DappSurfaceProps) {
   const account = useCurrentAccount();
   const client = useCurrentClient();
   const dAppKit = useDAppKit();
@@ -219,10 +255,11 @@ function DappSurface() {
   const [msuiTreasury, setMsuiTreasury] = useState<TreasuryVaultView | null>(null);
   const [msuiWalletBalance, setMsuiWalletBalance] = useState<bigint | null>(null);
   const [ownedVoterMintPass, setOwnedVoterMintPass] = useState<VoterMintPassView | null>(null);
+  const [isMsuiAdmin, setIsMsuiAdmin] = useState(false);
   const [msuiPendingAction, setMsuiPendingAction] = useState<MsuiPendingAction>(null);
   const [msuiDigest, setMsuiDigest] = useState<string>();
   const [msuiError, setMsuiError] = useState<string>();
-  const [activeChapter, setActiveChapter] = useState<ChapterId | "map">("concert");
+  const [activeChapter, setActiveChapter] = useState<ChapterId | "map">(initialChapter);
   const [pollResults, setPollResults] = useState<PollResults | null>(null);
   const [votePoll, setVotePoll] = useState<ChapterVotePoll | null>(null);
   const [isPollResultsLoading, setIsPollResultsLoading] = useState(false);
@@ -241,14 +278,20 @@ function DappSurface() {
   const accountAddress = account?.address;
   const isMsuiMinting = msuiPendingAction !== null;
 
+  const shouldUseVisitState = respectVisitState && initialChapter === "concert";
+
   useEffect(() => {
+    if (!shouldUseVisitState) {
+      return;
+    }
+
     if (getHasVisited()) {
       setActiveChapter("map");
       return;
     }
 
     markVisited();
-  }, []);
+  }, [shouldUseVisitState]);
 
   const loadPollResults = useCallback(async () => {
     setIsPollResultsLoading(true);
@@ -353,6 +396,7 @@ function DappSurface() {
       setMsuiTreasury(null);
       setMsuiWalletBalance(null);
       setOwnedVoterMintPass(null);
+      setIsMsuiAdmin(false);
       setMsuiError(undefined);
       return;
     }
@@ -374,11 +418,11 @@ function DappSurface() {
       const parsedTreasury = parseTreasuryVaultObject(treasuryResponse, msuiDeployment.packageId);
 
       if (!parsedReserve) {
-        throw new Error("ReserveState object was not returned as a readable Move object.");
+        throw new Error("ReserveState 对象没有以可读 Move object 返回。");
       }
 
       if (!parsedTreasury) {
-        throw new Error("TreasuryVault object was not returned as a readable Move object.");
+        throw new Error("TreasuryVault 对象没有以可读 Move object 返回。");
       }
 
       setMsuiReserve(parsedReserve);
@@ -387,7 +431,18 @@ function DappSurface() {
       if (!accountAddress) {
         setMsuiWalletBalance(null);
         setOwnedVoterMintPass(null);
+        setIsMsuiAdmin(false);
         return;
+      }
+
+      try {
+        const adminCap = await client.getObject({
+          objectId: msuiDeployment.adminCapId,
+        });
+
+        setIsMsuiAdmin(objectOwnedByAddress(adminCap, accountAddress));
+      } catch {
+        setIsMsuiAdmin(false);
       }
 
       try {
@@ -410,7 +465,7 @@ function DappSurface() {
         const walletBalance = findOwnedMsuiCoinBalance(ownedMsuiObjects, msuiDeployment.msuiCoinType);
 
         if (walletBalance === null) {
-          throw new Error("Owned MSUI coin balance was not returned as readable coin objects.");
+          throw new Error("钱包 MSUI coin balance 没有以可读 coin objects 返回。");
         }
 
         const ownedVoterPassObjects = await client.listOwnedObjects({
@@ -434,6 +489,7 @@ function DappSurface() {
       setMsuiTreasury(null);
       setMsuiWalletBalance(null);
       setOwnedVoterMintPass(null);
+      setIsMsuiAdmin(false);
       setMsuiError(getErrorMessage(refreshError));
     }
   }, [accountAddress, client, msuiDeployment]);
@@ -454,7 +510,7 @@ function DappSurface() {
       }
 
       if (isFailedExecution(result)) {
-        throw new Error(`Transaction failed${txDigest ? `: ${txDigest}` : "."}`);
+        throw new Error(`交易失败${txDigest ? `: ${txDigest}` : "。"}`);
       }
 
       await refresh();
@@ -511,7 +567,7 @@ function DappSurface() {
         }
 
         if (isFailedExecution(result)) {
-          throw new Error(`Transaction failed${txDigest ? `: ${txDigest}` : "."}`);
+          throw new Error(`交易失败${txDigest ? `: ${txDigest}` : "。"}`);
         }
 
         await refreshMsui();
@@ -550,7 +606,7 @@ function DappSurface() {
         }
 
         if (isFailedExecution(result)) {
-          throw new Error(`Transaction failed${txDigest ? `: ${txDigest}` : "."}`);
+          throw new Error(`交易失败${txDigest ? `: ${txDigest}` : "。"}`);
         }
 
         await refreshMsui();
@@ -587,7 +643,7 @@ function DappSurface() {
       }
 
       if (isFailedExecution(result)) {
-        throw new Error(`Transaction failed${txDigest ? `: ${txDigest}` : "."}`);
+        throw new Error(`交易失败${txDigest ? `: ${txDigest}` : "。"}`);
       }
 
       await Promise.all([refreshMsui(), refresh()]);
@@ -607,6 +663,168 @@ function DappSurface() {
     refresh,
     refreshMsui,
   ]);
+
+  const executeMsuiAdminTransaction = useCallback(
+    async (createTransaction: () => ReturnType<typeof buildMsuiMintTransaction>) => {
+      if (msuiPendingAction || !msuiDeployment || !isMsuiAdmin) {
+        return;
+      }
+
+      setMsuiPendingAction("admin");
+      setMsuiError(undefined);
+      setMsuiDigest(undefined);
+
+      try {
+        const result = await dAppKit.signAndExecuteTransaction({ transaction: createTransaction() });
+        const txDigest = getDigest(result);
+
+        if (txDigest) {
+          setMsuiDigest(txDigest);
+        }
+
+        if (isFailedExecution(result)) {
+          throw new Error(`交易失败${txDigest ? `: ${txDigest}` : "。"}`);
+        }
+
+        await refreshMsui();
+      } catch (adminError) {
+        setMsuiError(getErrorMessage(adminError));
+      } finally {
+        setMsuiPendingAction(null);
+      }
+    },
+    [dAppKit, isMsuiAdmin, msuiDeployment, msuiPendingAction, refreshMsui],
+  );
+
+  const handleSetMsuiMintEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildSetMsuiMintEnabledTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          enabled,
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
+
+  const handleSetMsuiMintWindow = useCallback(
+    async ({
+      capSui,
+      phase,
+      rateMsuiPerSui,
+    }: {
+      capSui: string;
+      phase: number;
+      rateMsuiPerSui: string;
+    }) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildSetMsuiMintWindowTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          phase,
+          rateMsuiPerSui,
+          capMist: parseSuiAmountToMist(capSui),
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
+
+  const handleMsuiAdminSeedMint = useCallback(
+    async ({
+      amountSui,
+      recipient,
+      seedRateMsuiPerSui,
+    }: {
+      amountSui: string;
+      recipient: string;
+      seedRateMsuiPerSui: string;
+    }) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildMsuiAdminSeedMintTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          treasuryVaultId: msuiDeployment.treasuryVaultId,
+          amountMist: parseSuiAmountToMist(amountSui),
+          seedRateMsuiPerSui,
+          recipient,
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
+
+  const handleFundSftRewardPool = useCallback(
+    async ({ amountSui }: { amountSui: string }) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildFundSftRewardPoolTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          treasuryVaultId: msuiDeployment.treasuryVaultId,
+          amountMist: parseSuiAmountToMist(amountSui),
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
+
+  const handleSetSftRewardEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildSetMsuiSftRewardEnabledTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          reserveStateId: msuiDeployment.reserveStateId,
+          enabled,
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
+
+  const handleCreateVoterMintPass = useCallback(
+    async ({ capSui, owner }: { capSui: string; owner: string }) => {
+      if (!msuiDeployment) {
+        return;
+      }
+
+      await executeMsuiAdminTransaction(() =>
+        buildCreateVoterMintPassTransaction({
+          packageId: msuiDeployment.packageId,
+          adminCapId: msuiDeployment.adminCapId,
+          owner,
+          capMist: parseSuiAmountToMist(capSui),
+        }),
+      );
+    },
+    [executeMsuiAdminTransaction, msuiDeployment],
+  );
 
   const handleBurnWithPermit = useCallback(async () => {
     if (!deployment || !ownedSft || !ownedBurnPermit) {
@@ -864,7 +1082,7 @@ function DappSurface() {
       <main className="relative isolate h-dvh overflow-x-hidden overflow-y-auto bg-black text-white">
         <div className="fixed inset-0 bg-[linear-gradient(115deg,transparent_0_48%,rgba(142,238,180,0.055)_49%,transparent_50%)] bg-[length:22px_22px]" />
         <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(142,238,180,0.14),transparent_34%),linear-gradient(180deg,#04070d,#09131d_52%,#020409)]" />
-        <ChapterPageHeader leftSlot={chapterMenuActions} rightSlot={<ConnectButton />} title="Chapter 03 / Micro SUItegy" />
+        <ChapterPageHeader leftSlot={chapterMenuActions} rightSlot={<ConnectButton />} title="第三章 / Micro SUItegy" />
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-5 sm:px-7">
           <MicroSuitegyPanel
             accountAddress={accountAddress}
@@ -885,11 +1103,27 @@ function DappSurface() {
             onVoterMint={handleVoterPassMint}
             totalMintedText={msuiReserve ? `${formatMsuiBaseUnits(msuiReserve.totalMintedBaseUnits)} MSUI` : "-- MSUI"}
             treasurySuiText={msuiTreasury ? `${formatSuiMist(msuiTreasury.balanceMist)} SUI` : "-- SUI"}
+            sftRewardPool={formatSftRewardPool(msuiReserve)}
             voterPassRemainingText={formatVoterPassRemaining(ownedVoterMintPass)}
             walletMsuiText={msuiWalletBalance !== null ? `${formatMsuiBaseUnits(msuiWalletBalance)} MSUI` : "-- MSUI"}
             windowUsageText={
               msuiReserve ? formatWindowUsage(msuiReserve.activeWindowMintedMist, msuiReserve.activeWindowCapMist) : undefined
             }
+          />
+          <MicroSuitegyAdminPanel
+            activeWindowCapSuiText={msuiReserve ? formatSuiMist(msuiReserve.activeWindowCapMist) : "0"}
+            activeWindowRateMsuiPerSui={msuiReserve?.activeWindowRateMsuiPerSui ?? 1000}
+            isAdmin={isMsuiAdmin}
+            isMintEnabled={Boolean(msuiReserve?.mintEnabled)}
+            isPending={isMsuiMinting}
+            isSftRewardEnabled={Boolean(msuiReserve?.sftRewardEnabled)}
+            mintPhase={msuiReserve?.mintPhase ?? MINT_PHASE_CLOSED}
+            onAdminSeedMint={handleMsuiAdminSeedMint}
+            onCreateVoterMintPass={handleCreateVoterMintPass}
+            onFundSftRewardPool={handleFundSftRewardPool}
+            onSetMintEnabled={handleSetMsuiMintEnabled}
+            onSetMintWindow={handleSetMsuiMintWindow}
+            onSetSftRewardEnabled={handleSetSftRewardEnabled}
           />
         </div>
       </main>
@@ -949,10 +1183,18 @@ function DappSurface() {
   );
 }
 
-export default function DappExperience() {
+export type DappExperienceProps = {
+  initialChapter?: ChapterId | "map";
+  respectVisitState?: boolean;
+};
+
+export default function DappExperience({
+  initialChapter = "concert",
+  respectVisitState = true,
+}: DappExperienceProps = {}) {
   return (
     <Providers>
-      <DappSurface />
+      <DappSurface initialChapter={initialChapter} respectVisitState={respectVisitState} />
     </Providers>
   );
 }

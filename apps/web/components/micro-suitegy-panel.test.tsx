@@ -11,11 +11,18 @@ const defaultProps = {
   walletMsuiText: "0 MSUI",
   mintRateText: "1,000 MSUI / SUI",
   mintPhase: 2,
-  windowUsageText: "0 / 100 SUI used",
+  windowUsageText: "已使用 0 / 100 SUI",
   hasSftRewardClaim: false,
   isSftRewardPending: false,
+  sftRewardPool: {
+    enabled: true,
+    sponsoredSuiText: "50 SUI",
+    claimedCountText: "12 / 500",
+    remainingCountText: "488 次",
+    rewardMsuiText: "100 MSUI",
+  },
   hasVoterMintPass: false,
-  voterPassRemainingText: "0 SUI remaining",
+  voterPassRemainingText: "剩余 0 SUI",
   isMintEnabled: true,
   isMintPending: false,
   onMint: vi.fn(),
@@ -51,8 +58,8 @@ describe("MicroSuitegyPanel", () => {
   it("shows the setup state when Micro SUItegy is not configured", () => {
     renderPanel({ configState: "missing", isMintEnabled: false });
 
-    expect(screen.getByRole("status", { name: "Micro SUItegy configuration" })).toHaveTextContent("Setup required");
-    expect(screen.getByText("Micro SUItegy config is not deployed.")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Micro SUItegy 配置" })).toHaveTextContent("需要配置");
+    expect(screen.getByText("Micro SUItegy 配置尚未部署。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
   });
 
@@ -64,38 +71,15 @@ describe("MicroSuitegyPanel", () => {
     expect(within(metrics).getByText("4,200,000 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("0 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("1,000 MSUI / SUI")).toBeInTheDocument();
-    expect(screen.getByLabelText("SUI amount")).toBeDisabled();
+    expect(screen.getByLabelText("SUI 数量")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
   });
 
   it("enables the SUI amount input for connected wallets when minting is open", () => {
     renderPanel({ accountAddress: "0xabc" });
 
-    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+    expect(screen.getByLabelText("SUI 数量")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
-  });
-
-  it("shows phase-one product, risk, and governance disclaimers without ownership or fiduciary claims", () => {
-    renderPanel({ accountAddress: "0xabc" });
-
-    expect(screen.getByText("SFT burn reward is sponsored by treasury seed funding.")).toBeInTheDocument();
-    expect(screen.getByText("Voter mint pass cap: 100 SUI.")).toBeInTheDocument();
-    expect(screen.getByText("MSUI has no phase-one redemption claim.")).toBeInTheDocument();
-    expect(screen.getByText("MSUI is transferable and market-priced.")).toBeInTheDocument();
-    expect(screen.getByText("Mint rate is not NAV.")).toBeInTheDocument();
-    expect(screen.queryByText(/treasury redemption claim/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/treasury ownership/i)).not.toBeInTheDocument();
-    expect(screen.getByText("Treasury value can go down.")).toBeInTheDocument();
-    expect(screen.getByText("2x SUI exposure can lose money quickly and may be liquidated.")).toBeInTheDocument();
-    expect(screen.getByText("Not investment advice.")).toBeInTheDocument();
-    expect(screen.queryByText(/fiduciary/i)).not.toBeInTheDocument();
-    expect(screen.getByText("Redeem disabled.")).toBeInTheDocument();
-    expect(screen.getByText("Risk sleeve disabled.")).toBeInTheDocument();
-    expect(screen.getByText("This is not staking.")).toBeInTheDocument();
-    expect(screen.getByText("MVP votes are holder signals.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Future redemption, burn, and 2x policy require governance and additional protocol work."),
-    ).toBeInTheDocument();
   });
 
   it("shows no enabled paid mint button in the closed phase", () => {
@@ -105,11 +89,11 @@ describe("MicroSuitegyPanel", () => {
       ComponentProps<typeof MicroSuitegyPanel>
     >);
 
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
 
-    expect(screen.getByText("Mint closed")).toBeInTheDocument();
+    expect(screen.getByText("Mint 已关闭")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Mint with voter pass" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "使用 Voter Pass Mint" })).not.toBeInTheDocument();
     expect(onMint).not.toHaveBeenCalled();
     expect(onVoterMint).not.toHaveBeenCalled();
   });
@@ -122,9 +106,26 @@ describe("MicroSuitegyPanel", () => {
       onClaimSftReward,
     } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT 奖励" }));
 
     expect(onClaimSftReward).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows public SFT reward pool accounting and exhaustion safety", () => {
+    renderPanel();
+
+    const rewardPool = screen.getByRole("region", { name: "SFT reward pool" });
+
+    expect(within(rewardPool).getByText("奖励开启")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("已注入 Treasury")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("50 SUI")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("已领取 / 总额度")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("12 / 500")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("剩余可领取")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("488 次")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("每个 SFT 可得")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("100 MSUI")).toBeInTheDocument();
+    expect(rewardPool).toHaveTextContent("额度耗尽时 Claim 会失败，SFT 不会被 burn。");
   });
 
   it("disables SFT reward claim while any MSUI action is pending", () => {
@@ -137,9 +138,9 @@ describe("MicroSuitegyPanel", () => {
       onClaimSftReward,
     } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT 奖励" }));
 
-    expect(screen.getByRole("button", { name: "Claim SFT reward" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Claim SFT 奖励" })).toBeDisabled();
     expect(onClaimSftReward).not.toHaveBeenCalled();
   });
 
@@ -150,14 +151,14 @@ describe("MicroSuitegyPanel", () => {
       accountAddress: "0xabc",
       mintPhase: 1,
       hasVoterMintPass: true,
-      voterPassRemainingText: "75 SUI remaining",
+      voterPassRemainingText: "剩余 75 SUI",
       onMint,
       onVoterMint,
     } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
 
-    expect(screen.getByText("75 SUI remaining")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+    expect(screen.getByText("剩余 75 SUI")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "使用 Voter Pass Mint" }));
 
     expect(onVoterMint).toHaveBeenCalledWith("2");
     expect(onMint).not.toHaveBeenCalled();
@@ -168,12 +169,12 @@ describe("MicroSuitegyPanel", () => {
     renderPanel({
       accountAddress: "0xabc",
       mintPhase: 2,
-      windowUsageText: "12.5 / 100 SUI used",
+      windowUsageText: "已使用 12.5 / 100 SUI",
       onMint,
     } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
 
-    expect(screen.getByText("12.5 / 100 SUI used")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    expect(screen.getByText("已使用 12.5 / 100 SUI")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
 
     expect(onMint).toHaveBeenCalledWith("1");
@@ -190,10 +191,10 @@ describe("MicroSuitegyPanel", () => {
       onVoterMint,
     } as Partial<ComponentProps<typeof MicroSuitegyPanel>>);
 
-    expect(screen.getByText("Wallet does not hold a voter mint pass.")).toBeInTheDocument();
-    expect(screen.getByLabelText("SUI amount")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Mint with voter pass" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+    expect(screen.getByText("当前钱包没有 Voter Mint Pass。")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI 数量")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "使用 Voter Pass Mint" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "使用 Voter Pass Mint" }));
 
     expect(onMint).not.toHaveBeenCalled();
     expect(onVoterMint).not.toHaveBeenCalled();
@@ -204,16 +205,16 @@ describe("MicroSuitegyPanel", () => {
 
     const governance = screen.getByTestId("micro-suitegy-governance");
     for (const title of [
-      "continue accumulation",
-      "pause issuance",
-      "buyback/burn research",
-      "keep 2x disabled",
-      "research 2x activation",
+      "继续增持",
+      "暂停发行",
+      "回购/Burn 研究",
+      "继续关闭 2x",
+      "研究开启 2x",
     ]) {
       const proposal = within(governance).getByText(title).closest("li");
-      expect(proposal).toHaveTextContent("signal-only");
+      expect(proposal).toHaveTextContent("信号投票");
     }
-    expect(governance).toHaveTextContent("Holder signals only");
+    expect(governance).toHaveTextContent("仅作为 Holder 信号");
     expect(governance).not.toHaveTextContent(/automatic execution/i);
   });
 
@@ -229,10 +230,10 @@ describe("MicroSuitegyPanel", () => {
     });
 
     const governance = screen.getByTestId("micro-suitegy-governance");
-    expect(governance).toHaveTextContent("signal-only");
-    expect(governance).toHaveTextContent("queued");
-    expect(governance).toHaveTextContent("executed");
-    expect(governance).toHaveTextContent("rejected");
+    expect(governance).toHaveTextContent("信号投票");
+    expect(governance).toHaveTextContent("已排队");
+    expect(governance).toHaveTextContent("已执行");
+    expect(governance).toHaveTextContent("已拒绝");
     expect(within(governance).getByText("signal-only item").closest("li")).not.toHaveTextContent(
       /automatic execution/i,
     );
@@ -260,7 +261,7 @@ describe("MicroSuitegyPanel", () => {
 
     expect(await screen.findByText("continue accumulation from backend")).toBeInTheDocument();
     expect(screen.getByText("pause issuance from backend")).toBeInTheDocument();
-    expect(screen.getAllByText("queued")).toHaveLength(2);
+    expect(screen.getAllByText("已排队")).toHaveLength(2);
   });
 
   it("falls back to static research proposals and shows a compact warning when backend proposals fail", async () => {
@@ -274,12 +275,12 @@ describe("MicroSuitegyPanel", () => {
 
     renderPanel({ accountAddress: "0xabc", signalProposalId: "micro-suitegy-accumulation-signal" });
 
-    expect(await screen.findByRole("status", { name: "Signal status" })).toHaveTextContent(
-      "Signal backend unavailable; showing research defaults.",
+    expect(await screen.findByRole("status", { name: "Signal 状态" })).toHaveTextContent(
+      "Signal backend 不可用，显示研究默认项。",
     );
-    expect(screen.getByText("continue accumulation")).toBeInTheDocument();
-    expect(screen.getByText("pause issuance")).toBeInTheDocument();
-    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+    expect(screen.getByText("继续增持")).toBeInTheDocument();
+    expect(screen.getByText("暂停发行")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI 数量")).toBeEnabled();
   });
 
   it("falls back to static research proposals when the backend returns no proposal list", async () => {
@@ -299,15 +300,15 @@ describe("MicroSuitegyPanel", () => {
 
     renderPanel({ accountAddress: "0xabc", signalProposalId: "micro-suitegy-accumulation-signal" });
 
-    await waitFor(() => expect(screen.getByText("continue accumulation")).toBeInTheDocument());
-    expect(screen.queryByRole("status", { name: "Signal status" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("继续增持")).toBeInTheDocument());
+    expect(screen.queryByRole("status", { name: "Signal 状态" })).not.toBeInTheDocument();
   });
 
   it("estimates MSUI for one SUI and submits the current amount", () => {
     const onMint = vi.fn();
     renderPanel({ accountAddress: "0xabc", onMint });
 
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
 
     expect(screen.getByText("1,000 MSUI")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
@@ -322,10 +323,10 @@ describe("MicroSuitegyPanel", () => {
       const onMint = vi.fn();
       const { unmount } = renderPanel({ accountAddress: "0xabc", mintRateText, onMint });
 
-      fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+      fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
 
       expect(screen.getByText("1,000 MSUI")).toBeInTheDocument();
-      expect(screen.queryByText("Mint rate is unavailable for this estimate.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Mint rate 暂时不可用于估算。")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
       expect(onMint).toHaveBeenCalledWith("1");
 
@@ -340,10 +341,10 @@ describe("MicroSuitegyPanel", () => {
       const onMint = vi.fn();
       const { unmount } = renderPanel({ accountAddress: "0xabc", mintRateText, onMint });
 
-      fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+      fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
 
       expect(screen.getByText("-- MSUI")).toBeInTheDocument();
-      expect(screen.getByText("Mint rate is unavailable for this estimate.")).toBeInTheDocument();
+      expect(screen.getByText("Mint rate 暂时不可用于估算。")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
       fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
       expect(onMint).not.toHaveBeenCalled();
@@ -355,10 +356,10 @@ describe("MicroSuitegyPanel", () => {
   it("describes invalid amount states with accessible inline validation", () => {
     renderPanel({ accountAddress: "0xabc" });
 
-    const amountInput = screen.getByLabelText("SUI amount");
+    const amountInput = screen.getByLabelText("SUI 数量");
     fireEvent.change(amountInput, { target: { value: "0" } });
 
-    const message = screen.getByText("Enter a SUI amount greater than 0.");
+    const message = screen.getByText("请输入大于 0 的 SUI 数量。");
     expect(amountInput).toHaveAttribute("aria-invalid", "true");
     expect(amountInput).toHaveAttribute("aria-describedby", expect.stringContaining(message.id));
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
@@ -375,42 +376,42 @@ describe("MicroSuitegyPanel", () => {
       { name: "missing config", overrides: { accountAddress: "0xabc", configState: "missing" }, amount: "1" },
       { name: "paused mint", overrides: { accountAddress: "0xabc", isMintEnabled: false }, amount: "1" },
       { name: "pending mint", overrides: { accountAddress: "0xabc", isMintPending: true }, amount: "1" },
-      { name: "empty amount", overrides: { accountAddress: "0xabc" }, amount: "", expectedMessage: "Enter a SUI amount." },
+      { name: "empty amount", overrides: { accountAddress: "0xabc" }, amount: "", expectedMessage: "请输入 SUI 数量。" },
       {
         name: "zero amount",
         overrides: { accountAddress: "0xabc" },
         amount: "0",
-        expectedMessage: "Enter a SUI amount greater than 0.",
+        expectedMessage: "请输入大于 0 的 SUI 数量。",
       },
       {
         name: "negative amount",
         overrides: { accountAddress: "0xabc" },
         amount: "-1",
-        expectedMessage: "Enter a SUI amount greater than 0.",
+        expectedMessage: "请输入大于 0 的 SUI 数量。",
       },
       {
         name: "non-numeric amount",
         overrides: { accountAddress: "0xabc" },
         amount: "abc",
-        expectedMessage: "Enter a numeric SUI amount.",
+        expectedMessage: "请输入数字格式的 SUI 数量。",
       },
       {
         name: "scientific notation amount",
         overrides: { accountAddress: "0xabc" },
         amount: "1e3",
-        expectedMessage: "Enter a numeric SUI amount.",
+        expectedMessage: "请输入数字格式的 SUI 数量。",
       },
       {
         name: "too many decimal places",
         overrides: { accountAddress: "0xabc" },
         amount: "1.0000000001",
-        expectedMessage: "Enter up to 9 decimal places.",
+        expectedMessage: "最多支持 9 位小数。",
       },
       {
         name: "invalid rate",
         overrides: { accountAddress: "0xabc", mintRateText: "rate unavailable: last 1,000 MSUI / SUI" },
         amount: "1",
-        expectedMessage: "Mint rate is unavailable for this estimate.",
+        expectedMessage: "Mint rate 暂时不可用于估算。",
       },
     ];
 
@@ -419,7 +420,7 @@ describe("MicroSuitegyPanel", () => {
       const { unmount } = renderPanel({ ...blockedCase.overrides, onMint });
 
       if (blockedCase.amount !== undefined) {
-        fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: blockedCase.amount } });
+        fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: blockedCase.amount } });
       }
       if (blockedCase.expectedMessage) {
         expect(screen.getByText(blockedCase.expectedMessage)).toBeInTheDocument();

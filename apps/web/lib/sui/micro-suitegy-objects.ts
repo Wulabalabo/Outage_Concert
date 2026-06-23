@@ -53,9 +53,11 @@ type SuiObjectResponseLike = {
   } | null;
   object?: {
     objectId?: string;
+    type?: string;
     json?: Record<string, unknown> | null;
   } | null;
   objectId?: string;
+  type?: string;
   json?: Record<string, unknown> | null;
 };
 
@@ -134,7 +136,7 @@ function getMoveObject(response: SuiObjectResponseLike): MoveObjectLike {
 
   return {
     objectId: asString(response.object?.objectId) ?? asString(response.objectId),
-    type: asString(json?.type),
+    type: asString(response.object?.type) ?? asString(response.type) ?? asString(json?.type),
     fields: asRecord(json?.fields) ?? json,
   };
 }

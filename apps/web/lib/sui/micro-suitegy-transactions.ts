@@ -50,6 +50,10 @@ export function msuiSetMintRateTarget(packageId: string) {
   return `${packageId}::msui::set_mint_rate`;
 }
 
+export function msuiSetSftRewardEnabledTarget(packageId: string) {
+  return `${packageId}::msui::set_sft_reward_enabled`;
+}
+
 export function msuiSetMintWindowTarget(packageId: string) {
   return `${packageId}::msui::set_mint_window`;
 }
@@ -131,6 +135,26 @@ export function buildSetMsuiMintWindowTransaction(options: {
       tx.pure.u8(normalizeU8(options.phase, "phase")),
       tx.pure.u64(normalizePositiveU64(options.rateMsuiPerSui, "rateMsuiPerSui")),
       tx.pure.u64(normalizePositiveU64(options.capMist, "capMist")),
+    ],
+  });
+
+  return tx;
+}
+
+export function buildSetMsuiSftRewardEnabledTransaction(options: {
+  packageId: string;
+  adminCapId: string;
+  reserveStateId: string;
+  enabled: boolean;
+}) {
+  const tx = new Transaction();
+
+  tx.moveCall({
+    target: msuiSetSftRewardEnabledTarget(options.packageId),
+    arguments: [
+      tx.object(options.adminCapId),
+      tx.object(options.reserveStateId),
+      tx.pure.bool(options.enabled),
     ],
   });
 

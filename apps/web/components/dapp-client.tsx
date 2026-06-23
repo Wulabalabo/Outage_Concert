@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { DappExperienceProps } from "@/components/dapp-experience";
 
-const DappExperience = dynamic(() => import("@/components/dapp-experience"), {
+const DappExperience = dynamic<DappExperienceProps>(() => import("@/components/dapp-experience"), {
   ssr: false,
   loading: () => (
     <main className="min-h-screen bg-[#0b0e14] p-6 text-[#e1e2eb]">
@@ -13,6 +14,6 @@ const DappExperience = dynamic(() => import("@/components/dapp-experience"), {
   ),
 });
 
-export function DappClient() {
-  return <DappExperience />;
+export function DappClient(props: DappExperienceProps = {}) {
+  return <DappExperience {...props} />;
 }

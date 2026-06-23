@@ -39,6 +39,12 @@ const mockMicroSuitegyTransactions = vi.hoisted(() => ({
   buildMsuiMintTransaction: vi.fn(),
   buildMintWithVoterPassTransaction: vi.fn(),
   buildBurnSftForMsuiTransaction: vi.fn(),
+  buildSetMsuiMintEnabledTransaction: vi.fn(),
+  buildSetMsuiMintWindowTransaction: vi.fn(),
+  buildSetMsuiSftRewardEnabledTransaction: vi.fn(),
+  buildMsuiAdminSeedMintTransaction: vi.fn(),
+  buildFundSftRewardPoolTransaction: vi.fn(),
+  buildCreateVoterMintPassTransaction: vi.fn(),
 }));
 
 vi.mock("@mysten/dapp-kit-react", () => ({
@@ -107,6 +113,18 @@ beforeEach(() => {
   mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction.mockReturnValue({ kind: "voter-pass-msui-mint" });
   mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction.mockReset();
   mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction.mockReturnValue({ kind: "sft-reward-claim" });
+  mockMicroSuitegyTransactions.buildSetMsuiMintEnabledTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildSetMsuiMintEnabledTransaction.mockReturnValue({ kind: "set-msui-mint-enabled" });
+  mockMicroSuitegyTransactions.buildSetMsuiMintWindowTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildSetMsuiMintWindowTransaction.mockReturnValue({ kind: "set-msui-mint-window" });
+  mockMicroSuitegyTransactions.buildSetMsuiSftRewardEnabledTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildSetMsuiSftRewardEnabledTransaction.mockReturnValue({ kind: "set-msui-sft-reward-enabled" });
+  mockMicroSuitegyTransactions.buildMsuiAdminSeedMintTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildMsuiAdminSeedMintTransaction.mockReturnValue({ kind: "msui-admin-seed-mint" });
+  mockMicroSuitegyTransactions.buildFundSftRewardPoolTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildFundSftRewardPoolTransaction.mockReturnValue({ kind: "fund-sft-reward-pool" });
+  mockMicroSuitegyTransactions.buildCreateVoterMintPassTransaction.mockReset();
+  mockMicroSuitegyTransactions.buildCreateVoterMintPassTransaction.mockReturnValue({ kind: "create-voter-mint-pass" });
   mockDappConfig.value = {
     isConfigured: false,
     network: "testnet",
@@ -297,11 +315,13 @@ function createDeferred<T>() {
 }
 
 function mockLiveMsuiReads({
+  msuiAdminOwner = "0xadmin",
   reserveOverrides = {},
   voterPassObjects = [],
   outageObjects = [],
   burnPermitObjects = [],
 }: {
+  msuiAdminOwner?: string;
   reserveOverrides?: Record<string, unknown>;
   voterPassObjects?: unknown[];
   outageObjects?: unknown[];
@@ -314,6 +334,15 @@ function mockLiveMsuiReads({
 
     if (objectId === "0xvault") {
       return Promise.resolve(treasuryVaultResponse());
+    }
+
+    if (objectId === "0xmsuiadmin") {
+      return Promise.resolve({
+        object: {
+          objectId: "0xmsuiadmin",
+          owner: { $kind: "AddressOwner", AddressOwner: msuiAdminOwner },
+        },
+      });
     }
 
     if (objectId === "0xmintconfig") {
@@ -467,16 +496,27 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
-    expect(screen.getByRole("region", { name: "Micro SUItegy control panel" })).toBeInTheDocument();
-    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("Chapter 03 / Micro SUItegy");
-    expect(screen.getByText("Setup required")).toBeInTheDocument();
-    expect(screen.getByText("Micro SUItegy config is not deployed.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Micro SUItegy 控制台" })).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("第三章 / Micro SUItegy");
+    expect(screen.getByText("需要配置")).toBeInTheDocument();
+    expect(screen.getByText("Micro SUItegy 配置尚未部署。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByTestId("chapter-header-left")).getByRole("button", { name: "章节" }));
 
     expect(await screen.findByText("Outage Control Console")).toBeInTheDocument();
+  });
+
+  it("can render chapter 3 directly for the standalone MSUI route", async () => {
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience initialChapter="strategy" respectVisitState={false} />);
+
+    expect(screen.getByRole("region", { name: "Micro SUItegy 控制台" })).toBeInTheDocument();
+    expect(screen.getByTestId("chapter-page-title")).toHaveTextContent("第三章 / Micro SUItegy");
+    expect(screen.queryByText("Outage Control Console")).not.toBeInTheDocument();
   });
 
   it("keeps chapter 3 mint offline without leaking errors into other chapters", async () => {
@@ -488,7 +528,7 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
-    const amountInput = screen.getByLabelText("SUI amount");
+    const amountInput = screen.getByLabelText("SUI 数量");
     const mintButton = screen.getByRole("button", { name: "Mint MSUI" });
     expect(amountInput).toBeDisabled();
     expect(mintButton).toBeDisabled();
@@ -526,12 +566,146 @@ describe("DappExperience", () => {
     expect(within(metrics).getByText("2.5 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("7 MSUI")).toBeInTheDocument();
     expect(within(metrics).getByText("1,500 MSUI / SUI")).toBeInTheDocument();
-    expect(screen.getByText("12.5 / 100 SUI used")).toBeInTheDocument();
-    expect(screen.getByText("Mint open")).toBeInTheDocument();
-    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+    expect(screen.getByText("已使用 12.5 / 100 SUI")).toBeInTheDocument();
+    const rewardPool = screen.getByRole("region", { name: "SFT reward pool" });
+    expect(within(rewardPool).getByText("100 SUI")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("0 / 100")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("100 次")).toBeInTheDocument();
+    expect(within(rewardPool).getByText("1500 MSUI")).toBeInTheDocument();
+    expect(screen.getByText("Mint 已开放")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI 数量")).toBeEnabled();
 
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeEnabled();
+  });
+
+  it("shows the MSUI admin panel only when the connected wallet owns the MSUI AdminCap", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({ msuiAdminOwner: "0xadmin" });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    const { unmount } = render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByText("1,500 MSUI / SUI");
+
+    expect(screen.queryByRole("region", { name: "MSUI Admin 面板" })).not.toBeInTheDocument();
+    expect(mockSuiClient.getObject.mock.calls.some(([call]) => call.objectId === "0xmsuiadmin")).toBe(true);
+
+    unmount();
+    vi.resetModules();
+    mockSuiClient.getObject.mockClear();
+    mockSuiClient.listOwnedObjects.mockClear();
+    mockLiveMsuiReads({ msuiAdminOwner: "0x123" });
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+
+    expect(await screen.findByRole("region", { name: "MSUI Admin 面板" })).toBeInTheDocument();
+  });
+
+  it("executes MSUI admin actions through the AdminCap-gated transaction builders", async () => {
+    configureMicroSuitegy();
+    mockCurrentAccount.value = { address: "0x123" };
+    mockLiveMsuiReads({
+      msuiAdminOwner: "0x123",
+      reserveOverrides: { mint_enabled: false, sft_reward_enabled: false },
+    });
+    window.localStorage.setItem("outage_chronicles_has_visited", "1");
+    const { default: DappExperience } = await import("./dapp-experience");
+
+    render(<DappExperience />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
+    await screen.findByRole("region", { name: "MSUI Admin 面板" });
+
+    fireEvent.click(screen.getByRole("button", { name: "开启 Mint" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildSetMsuiMintEnabledTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        enabled: true,
+        packageId: "0xmsuipackage",
+        reserveStateId: "0xreserve",
+      }),
+    );
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenLastCalledWith({
+      transaction: { kind: "set-msui-mint-enabled" },
+    });
+
+    fireEvent.change(screen.getByLabelText("Mint 阶段"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("窗口 rate"), { target: { value: "2000" } });
+    fireEvent.change(screen.getByLabelText("窗口上限 (SUI)"), { target: { value: "75" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存窗口" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildSetMsuiMintWindowTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        capMist: "75000000000",
+        packageId: "0xmsuipackage",
+        phase: 1,
+        rateMsuiPerSui: "2000",
+        reserveStateId: "0xreserve",
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText("Seed 数量 (SUI)"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Seed rate"), { target: { value: "1000" } });
+    fireEvent.change(screen.getByLabelText("Seed 接收地址"), { target: { value: "0xrecipient" } });
+    fireEvent.click(screen.getByRole("button", { name: "Seed Mint" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildMsuiAdminSeedMintTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        amountMist: "10000000000",
+        packageId: "0xmsuipackage",
+        recipient: "0xrecipient",
+        reserveStateId: "0xreserve",
+        seedRateMsuiPerSui: "1000",
+        treasuryVaultId: "0xvault",
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText("奖励池金额 (SUI)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "注入奖励池" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildFundSftRewardPoolTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        amountMist: "50000000000",
+        packageId: "0xmsuipackage",
+        reserveStateId: "0xreserve",
+        treasuryVaultId: "0xvault",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "开启奖励" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildSetMsuiSftRewardEnabledTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        enabled: true,
+        packageId: "0xmsuipackage",
+        reserveStateId: "0xreserve",
+      }),
+    );
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenLastCalledWith({
+      transaction: { kind: "set-msui-sft-reward-enabled" },
+    });
+
+    fireEvent.change(screen.getByLabelText("Voter 钱包"), { target: { value: "0xvoter" } });
+    fireEvent.change(screen.getByLabelText("Voter 上限 (SUI)"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "创建 Voter Pass" }));
+    await waitFor(() =>
+      expect(mockMicroSuitegyTransactions.buildCreateVoterMintPassTransaction).toHaveBeenCalledWith({
+        adminCapId: "0xmsuiadmin",
+        capMist: "100000000000",
+        owner: "0xvoter",
+        packageId: "0xmsuipackage",
+      }),
+    );
+
+    expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenLastCalledWith({
+      transaction: { kind: "create-voter-mint-pass" },
+    });
   });
 
   it("executes a public MSUI mint transaction in public phase and refreshes only Micro SUItegy state on success", async () => {
@@ -553,7 +727,7 @@ describe("DappExperience", () => {
       ([call]) => call.type === "0x2::kiosk::Kiosk" || call.type?.includes("outage"),
     ).length;
 
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1.25" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1.25" } });
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
 
     await screen.findByText("Digest: defaultDigest");
@@ -590,12 +764,12 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
-    expect(await screen.findByText("75 SUI remaining")).toBeInTheDocument();
+    expect(await screen.findByText("剩余 75 SUI")).toBeInTheDocument();
     expect(
       mockSuiClient.listOwnedObjects.mock.calls.some(([call]) => call.type === "0xmsuipackage::msui::VoterMintPass"),
     ).toBe(true);
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "使用 Voter Pass Mint" }));
 
     await screen.findByText("Digest: defaultDigest");
     expect(mockMicroSuitegyTransactions.buildMintWithVoterPassTransaction).toHaveBeenCalledWith({
@@ -620,9 +794,9 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
-    expect(await screen.findByText("Wallet does not hold a voter mint pass.")).toBeInTheDocument();
-    expect(screen.getByLabelText("SUI amount")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Mint with voter pass" }));
+    expect(await screen.findByText("当前钱包没有 Voter Mint Pass。")).toBeInTheDocument();
+    expect(screen.getByLabelText("SUI 数量")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "使用 Voter Pass Mint" }));
 
     await waitFor(() => {
       expect(mockDAppKit.signAndExecuteTransaction).not.toHaveBeenCalled();
@@ -649,7 +823,7 @@ describe("DappExperience", () => {
       ([call]) => call.objectId === "0xmintconfig" || call.objectId === "0xadmincap",
     ).length;
 
-    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT 奖励" }));
 
     await screen.findByText("Digest: defaultDigest");
     expect(mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction).toHaveBeenCalledWith({
@@ -684,12 +858,12 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
     await screen.findByText("1,500 MSUI / SUI");
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
 
     await waitFor(() => expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: "Claim SFT reward" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Claim SFT reward" }));
+    expect(screen.getByRole("button", { name: "Claim SFT 奖励" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Claim SFT 奖励" }));
 
     expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1);
     expect(mockMicroSuitegyTransactions.buildBurnSftForMsuiTransaction).not.toHaveBeenCalled();
@@ -781,12 +955,12 @@ describe("DappExperience", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
 
     const metrics = await screen.findByTestId("micro-suitegy-metrics");
-    expect(screen.getByText("Mint open")).toBeInTheDocument();
-    expect(screen.queryByText("Setup required")).not.toBeInTheDocument();
+    expect(screen.getByText("Mint 已开放")).toBeInTheDocument();
+    expect(screen.queryByText("需要配置")).not.toBeInTheDocument();
     expect(within(metrics).getByText("123.45 SUI")).toBeInTheDocument();
     expect(within(metrics).getByText("2.5 MSUI")).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Owned MSUI coin balance was not returned as readable coin objects.");
-    expect(screen.getByLabelText("SUI amount")).toBeEnabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("钱包 MSUI coin balance 没有以可读 coin objects 返回。");
+    expect(screen.getByLabelText("SUI 数量")).toBeEnabled();
   });
 
   it("accepts fractional SUI amounts without a leading zero", async () => {
@@ -800,12 +974,12 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
     await screen.findByText("1,500 MSUI / SUI");
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: ".5" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: ".5" } });
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
 
     await screen.findByText("Digest: defaultDigest");
     expect(mockDAppKit.signAndExecuteTransaction).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Enter a positive SUI amount with up to 9 decimal places.")).not.toBeInTheDocument();
+    expect(screen.queryByText("请输入大于 0 且最多 9 位小数的 SUI 数量。")).not.toBeInTheDocument();
   });
 
   it("keeps mint retry enabled after an MSUI signing failure", async () => {
@@ -820,11 +994,11 @@ describe("DappExperience", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Micro SUItegy/i }));
     await screen.findByText("1,500 MSUI / SUI");
-    fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Wallet rejected");
-    expect(screen.getByText("Mint open")).toBeInTheDocument();
+    expect(screen.getByText("Mint 已开放")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeEnabled();
   });
 
@@ -872,7 +1046,7 @@ describe("DappExperience", () => {
     await screen.findByText("1,500 MSUI / SUI");
 
     for (const amount of ["", "0", "-1", "1e3", "1.0000000001", "abc"]) {
-      fireEvent.change(screen.getByLabelText("SUI amount"), { target: { value: amount } });
+      fireEvent.change(screen.getByLabelText("SUI 数量"), { target: { value: amount } });
       fireEvent.click(screen.getByRole("button", { name: "Mint MSUI" }));
     }
 

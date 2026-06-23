@@ -210,7 +210,7 @@ fun create_initial_state(witness: MSUI, ctx: &mut TxContext) {
         b"MSUI",
         b"Micro SUItegy",
         b"Deposit-only Micro SUItegy reserve token.",
-        option::some(url::new_unsafe_from_bytes(b"https://mindfrog.xyz/msui.png")),
+        option::some(url::new_unsafe_from_bytes(b"https://soc.mindfrog.xyz/msui.png")),
         ctx,
     );
 

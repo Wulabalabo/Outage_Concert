@@ -6,6 +6,7 @@ import {
   buildMintWithVoterPassTransaction,
   buildMsuiAdminSeedMintTransaction,
   buildMsuiMintTransaction,
+  buildSetMsuiSftRewardEnabledTransaction,
   buildSetMsuiMintWindowTransaction,
   buildSetMsuiMintEnabledTransaction,
   buildSetMsuiMintRateTransaction,
@@ -15,6 +16,7 @@ import {
   msuiFundSftRewardPoolTarget,
   msuiMintWithVoterPassTarget,
   msuiMintTarget,
+  msuiSetSftRewardEnabledTarget,
   msuiSetMintWindowTarget,
   msuiSetMintEnabledTarget,
   msuiSetMintRateTarget,
@@ -93,6 +95,10 @@ describe("Micro SUItegy transaction targets", () => {
     expect(msuiFundSftRewardPoolTarget("0x123")).toBe(
       "0x123::msui::fund_sft_reward_pool",
     );
+  });
+
+  it("builds the SFT reward switch target", () => {
+    expect(msuiSetSftRewardEnabledTarget("0x123")).toBe("0x123::msui::set_sft_reward_enabled");
   });
 
   it("builds the burn SFT for MSUI target", () => {
@@ -270,6 +276,36 @@ describe("buildSetMsuiMintRateTransaction", () => {
       ).toThrow(RangeError);
     },
   );
+});
+
+describe("buildSetMsuiSftRewardEnabledTransaction", () => {
+  it("passes AdminCap, ReserveState, and the enabled boolean to msui::set_sft_reward_enabled", () => {
+    const tx = buildSetMsuiSftRewardEnabledTransaction({
+      packageId,
+      adminCapId,
+      reserveStateId,
+      enabled: true,
+    });
+    const data = transactionData(tx);
+
+    expect(objectIds(tx)).toEqual([adminCapId, reserveStateId]);
+    expect(data.commands).toEqual([
+      {
+        MoveCall: {
+          package: packageId,
+          module: "msui",
+          function: "set_sft_reward_enabled",
+          typeArguments: [],
+          arguments: [
+            { Input: 0, type: "object", $kind: "Input" },
+            { Input: 1, type: "object", $kind: "Input" },
+            { Input: 2, type: "pure", $kind: "Input" },
+          ],
+        },
+        $kind: "MoveCall",
+      },
+    ]);
+  });
 });
 
 describe("buildSetMsuiMintWindowTransaction", () => {
