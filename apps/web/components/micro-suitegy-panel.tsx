@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Loader2, WalletCards } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, WalletCards } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { MICRO_SUITEGY_ACCUMULATION_SIGNAL_ID } from "@/lib/polls/config";
 
@@ -9,6 +9,10 @@ type SignalProposalStatus = "signal-only" | "queued" | "executed" | "rejected";
 const MINT_PHASE_CLOSED = 0;
 const MINT_PHASE_VOTER_PRIORITY = 1;
 const MINT_PHASE_PUBLIC = 2;
+const TELEGRAM_COMMUNITY_URL = "https://t.me/+HnyK9F-VL6ozMDE1";
+const CETUS_MSUI_POOL_URL =
+  "https://app.cetus.zone/clmm?poolAddress=0xedce99479197e3329faf7b5479736c3a2c150ff485374878334f09412ec244fa";
+const GITHUB_SOURCE_URL = "https://github.com/Wulabalabo/Outage_Concert";
 
 export type MicroSuitegyPanelProps = {
   accountAddress?: string;
@@ -57,12 +61,12 @@ const RISK_LINES = [
   "SFT burn 奖励由 treasury seed 基金赞助。",
   "Voter Mint Pass 上限：100 SUI。",
   "MSUI 可转让，价格由市场决定。",
-  "MSUI 第一阶段没有赎回权。",
-  "Treasury 价值可能下跌。",
-  "非投资建议。",
+  "Redeem 功能暂未开放。",
+  "Treasury 状态会随运营更新。",
+  "请以官方页面和链上数据为准。",
   "Redeem 暂未启用。",
   "Risk sleeve 暂未启用。",
-  "这不是 staking。",
+  "当前不是 staking 模式。",
   "MVP 阶段投票仅代表 Holder 信号。",
 ];
 
@@ -277,6 +281,102 @@ export function MicroSuitegyPanel({
             Micro SUItegy 配置尚未部署。
           </p>
         ) : null}
+
+        <section
+          aria-label="MSUI 启动说明"
+          className="rounded-lg border border-[#14d1ff]/18 bg-[#07111b]/72 p-3"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#14d1ff]">
+                Launch note
+              </p>
+              <h3 className="mt-1 text-base font-semibold leading-6 text-white">
+                MSUI 启动阶段：Voter Mint 与 SFT 奖励
+              </h3>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-[#cbd3df]">
+                当前已用 300 SUI 按 1 SUI = 1,000 MSUI 完成初始 Mint，并额外投入 300 SUI 建立 MSUI/SUI
+                Cetus 流动性池。Voter 优先 Mint 比例为 1 SUI = 1,100 MSUI，SFT 奖励池已注入 100 SUI 资金。
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
+              <a
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-[#14d1ff]/25 bg-[#1a73e8]/85 px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:bg-[#1a73e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]"
+                href={TELEGRAM_COMMUNITY_URL}
+                rel="noreferrer"
+                target="_blank"
+              >
+                加入 Telegram
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              </a>
+              <a
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-white/12 bg-white/[0.05] px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#dbeafe] transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]"
+                href={CETUS_MSUI_POOL_URL}
+                rel="noreferrer"
+                target="_blank"
+              >
+                查看 Cetus 池子
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              </a>
+              <a
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-white/12 bg-white/[0.05] px-3 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#dbeafe] transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14d1ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070d]"
+                href={GITHUB_SOURCE_URL}
+                rel="noreferrer"
+                target="_blank"
+              >
+                GitHub 开源代码
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+          <ul className="mt-3 grid gap-2 text-xs leading-5 text-[#cbd3df] md:grid-cols-3">
+            <li className="rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+              普通 Mint 比例：1 SUI = 1,000 MSUI。
+            </li>
+            <li className="rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+              Voter 优先 Mint 比例：1 SUI = 1,100 MSUI。
+            </li>
+            <li className="rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2">
+              MSUI 是可交易资产，价格由 Cetus 池子和市场交易形成。
+            </li>
+          </ul>
+          <details className="mt-3 rounded-md border border-white/10 bg-[#080d16]/70 px-3 py-2 text-sm leading-6 text-[#cbd3df]">
+            <summary className="cursor-pointer select-none font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#ffcf70]">
+              展开完整说明
+            </summary>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div>
+                <h4 className="text-sm font-semibold text-white">项目如何运行</h4>
+                <p className="mt-1 text-xs leading-5">
+                  Micro SUItegy 是一个围绕 SUI treasury 运行的可交易策略资产。用户用 SUI Mint MSUI，进入协议的
+                  SUI 会形成公开 treasury；MSUI 可以在市场中交易，价格由流动性和买卖行为决定。
+                </p>
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-white">当前启动状态</h4>
+                <p className="mt-1 text-xs leading-5">
+                  当前启动投入包括 300 SUI 的初始 Mint、额外 300 SUI 的 MSUI/SUI 池子流动性，以及 100 SUI 的
+                  SFT reward 资金。Cetus 池子是当前主要交易入口之一。
+                </p>
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-white">Voter 与 SFT 权益</h4>
+                <p className="mt-1 text-xs leading-5">
+                  Chapter 2 voters 可通过 Voter Pass 在优先窗口 Mint。Voter Pass 控制单钱包额度，mint window cap
+                  控制本阶段总规模。SFT reward 是给早期音乐会参与者的赞助奖励，领取奖励会burn掉SFT，再次感谢您的参与。
+                </p>
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-white">代币说明</h4>
+                <p className="mt-1 text-xs leading-5">
+                  MSUI 当前作为可交易的 SUI treasury strategy asset 运行，不是赔付型凭证。现阶段重点是 Mint、
+                  流动性、Voter 优先窗口和 SFT 奖励；后续 burn、redeem、buyback 或其他策略模块会通过后续治理或明确的
+                  admin execution 流程再开放。
+                </p>
+              </div>
+            </div>
+          </details>
+        </section>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="micro-suitegy-metrics">
           <MetricTile label="Treasury SUI" value={treasurySuiText} tone="cyan" />

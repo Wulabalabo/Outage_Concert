@@ -75,6 +75,33 @@ describe("MicroSuitegyPanel", () => {
     expect(screen.getByRole("button", { name: "Mint MSUI" })).toBeDisabled();
   });
 
+  it("shows the Chinese launch note and Telegram community link", () => {
+    renderPanel();
+
+    const launchNote = screen.getByRole("region", { name: "MSUI 启动说明" });
+    const telegramLink = within(launchNote).getByRole("link", { name: "加入 Telegram" });
+    const cetusLink = within(launchNote).getByRole("link", { name: "查看 Cetus 池子" });
+    const githubLink = within(launchNote).getByRole("link", { name: "GitHub 开源代码" });
+
+    expect(launchNote).toHaveTextContent("MSUI 启动阶段：Voter Mint 与 SFT 奖励");
+    expect(launchNote).toHaveTextContent("当前已用 300 SUI");
+    expect(launchNote).toHaveTextContent("额外投入 300 SUI");
+    expect(launchNote).toHaveTextContent("普通 Mint 比例：1 SUI = 1,000 MSUI");
+    expect(launchNote).toHaveTextContent("Voter 优先 Mint 比例：1 SUI = 1,100 MSUI");
+    expect(launchNote).toHaveTextContent("SFT 奖励池已注入 100 SUI 资金");
+    expect(launchNote).toHaveTextContent("MSUI 是可交易资产，价格由 Cetus 池子和市场交易形成");
+    expect(launchNote).toHaveTextContent("展开完整说明");
+    expect(launchNote).toHaveTextContent("Micro SUItegy 是一个围绕 SUI treasury 运行的可交易策略资产");
+    expect(launchNote).toHaveTextContent("代币说明");
+    expect(launchNote).toHaveTextContent("不是赔付型凭证");
+    expect(telegramLink).toHaveAttribute("href", "https://t.me/+HnyK9F-VL6ozMDE1");
+    expect(cetusLink).toHaveAttribute(
+      "href",
+      "https://app.cetus.zone/clmm?poolAddress=0xedce99479197e3329faf7b5479736c3a2c150ff485374878334f09412ec244fa",
+    );
+    expect(githubLink).toHaveAttribute("href", "https://github.com/Wulabalabo/Outage_Concert");
+  });
+
   it("enables the SUI amount input for connected wallets when minting is open", () => {
     renderPanel({ accountAddress: "0xabc" });
 
